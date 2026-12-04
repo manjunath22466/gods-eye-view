@@ -198,9 +198,10 @@ export function createIngestion({
         ...(takesOver && { handover: true }),
       });
       if (applied.reconciled)
-        feed.loadedCountArea = Object.hasOwn(snapshot, 'loadedCountArea')
-          ? snapshot.loadedCountArea
-          : (area ?? undefined);
+        feed.loadedCountArea =
+          snapshot.loadedCountArea === undefined
+            ? false
+            : snapshot.loadedCountArea;
       // Back at live, a snapshot that placed no vessel could not take over.
       if (takesOver) return applied.reconciled;
       // At a time, what the clock's follower is told of it.

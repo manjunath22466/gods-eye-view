@@ -85,6 +85,8 @@ test('vessel ingestion converts source units once and retains warm records on a 
   };
   const loaded = { lat: 51.93, lon: 4.05, radiusKm: 250 };
   let area = loaded;
+  const records = snapshot.records;
+  snapshot.loadedCountArea = loaded;
   const probe = setup(
     {
       async getSnapshot(query) {
@@ -112,6 +114,12 @@ test('vessel ingestion converts source units once and retains warm records on a 
   assert.deepEqual(probe.feed.loadedCountArea, loaded);
   assert.equal(probe.feed.loading, false);
   assert.equal(probe.feed.abort, null);
+
+  snapshot = { ...snapshot, records };
+  delete snapshot.loadedCountArea;
+  await probe.methods.update();
+  assert.equal(probe.applied.length, 2);
+  assert.equal(probe.feed.loadedCountArea, false);
 });
 
 test('vessels are asked for by the area in view, and again only when the view moves away', async () => {
