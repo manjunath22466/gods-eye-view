@@ -418,6 +418,7 @@
   "CONTEXT STANDBY": "KONTEXT I VÄNTLÄGE",
   "COSPAR ID": "COSPAR-id",
   "COST UNKNOWN": "OKÄND KOSTNAD",
+  "Count near {place}": "Räkna nära {place}",
   "COURSE HOLD · AIS": "KURS ÖVER GRUND · AIS",
   "COURSE OVER GROUND": "KURS ÖVER GRUND",
   "COVERAGE OFF": "TÄCKNING AV",
@@ -2099,6 +2100,7 @@
   "OPACITY": "OPACITET",
   "OPEN ORIGINAL ↗": "ÖPPNA ORIGINALET ↗",
   "OPEN {labels}": "ÖPPNA {labels}",
+  "Open {place} to count": "Öppna {place} för att räkna",
   "OPT-IN": "TILLVAL",
   "OPTICAL PLANE · 01": "OPTISKT PLAN · 01",
   "ORBIT": "OMLOPP",
@@ -2252,6 +2254,7 @@
   "PILOT": "LOTS",
   "PITCH": "LUTN.",
   "PLACE / CONDITIONS / POSITION": "PLATS / VÄDER / POSITION",
+  "Place not found": "Platsen hittades inte",
   "PLACES": "PLATSER",
   "PLANNED · ": "PLANERAD · ",
   "PLANTS": "VÄXTER",
@@ -2379,6 +2382,7 @@
   "Position as of {time}": "Position per {time}",
   "Position surveyed (within about {m} m)": "Inmätt position (inom cirka {m} m)",
   "Position time": "Positionstid",
+  "Turn on {layer} to count": "Slå på {layer} för att räkna",
   "Wind now": "Vind nu",
   "In view · nearest first": "I vyn · närmast först",
   "Not installed": "Inte installerad",
@@ -2386,6 +2390,14 @@
   "Not returning": "Ingen återlämning",
   "Opacity, details": "Opacitet, detaljer",
   "Cities": "Städer",
+  "{count} flights within {radius} km of {place}": {
+    "one": "{count} flygning inom {radius} km från {place}",
+    "other": "{count} flygningar inom {radius} km från {place}"
+  },
+  "{layer}: {count} items within {radius} km of {place}": {
+    "one": "{layer}: {count} objekt inom {radius} km från {place}",
+    "other": "{layer}: {count} objekt inom {radius} km från {place}"
+  },
   "{n} h": "{n} tim",
   "{n} d": "{n} d",
   "Controlling agency": "Kontrollerande myndighet",

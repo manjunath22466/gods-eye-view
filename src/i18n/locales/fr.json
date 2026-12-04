@@ -421,6 +421,7 @@
   "CONTEXT STANDBY": "CONTEXTE EN VEILLE",
   "COSPAR ID": "Identifiant COSPAR",
   "COST UNKNOWN": "COÛT INCONNU",
+  "Count near {place}": "Compter près de {place}",
   "COURSE HOLD · AIS": "VERROU ROUTE · AIS",
   "COURSE OVER GROUND": "ROUTE FOND",
   "COVERAGE OFF": "COUVERTURE OFF",
@@ -2115,6 +2116,7 @@
   "OPACITY": "OPACITÉ",
   "OPEN ORIGINAL ↗": "OUVRIR L'ORIGINAL ↗",
   "OPEN {labels}": "OUVRIR {labels}",
+  "Open {place} to count": "Ouvrez {place} pour compter",
   "OPT-IN": "SUR ACTIVATION",
   "OPTICAL PLANE · 01": "PLAN OPTIQUE · 01",
   "ORBIT": "ORBITE",
@@ -2268,6 +2270,7 @@
   "PILOT": "PILOTINE",
   "PITCH": "INCL.",
   "PLACE / CONDITIONS / POSITION": "LIEU / CONDITIONS / POSITION",
+  "Place not found": "Lieu introuvable",
   "PLACES": "LIEUX",
   "PLANNED · ": "PRÉVU · ",
   "PLANTS": "PLANTES",
@@ -2396,6 +2399,7 @@
   "Position as of {time}": "Position au {time}",
   "Position surveyed (within about {m} m)": "Position relevée (à environ {m} m près)",
   "Position time": "Heure de position",
+  "Turn on {layer} to count": "Activez {layer} pour compter",
   "Wind now": "Vent actuel",
   "In view · nearest first": "Dans la vue · les plus proches d’abord",
   "Not installed": "Non installée",
@@ -2403,6 +2407,16 @@
   "Not returning": "Retour impossible",
   "Opacity, details": "Opacité, détails",
   "Cities": "Villes",
+  "{count} flights within {radius} km of {place}": {
+    "one": "{count} vol dans un rayon de {radius} km autour de {place}",
+    "other": "{count} vols dans un rayon de {radius} km autour de {place}",
+    "many": "{count} vols dans un rayon de {radius} km autour de {place}"
+  },
+  "{layer}: {count} items within {radius} km of {place}": {
+    "one": "{layer} : {count} élément dans un rayon de {radius} km autour de {place}",
+    "other": "{layer} : {count} éléments dans un rayon de {radius} km autour de {place}",
+    "many": "{layer} : {count} éléments dans un rayon de {radius} km autour de {place}"
+  },
   "{n} h": "{n} h",
   "{n} d": "{n} j",
   "Controlling agency": "Organisme de contrôle",

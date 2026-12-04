@@ -1221,3 +1221,68 @@ test('a suggested place row keeps its kind and extent for framing', () => {
   assert.deepEqual(row.types, ['locality']);
   assert.deepEqual(row.extent, extent);
 });
+
+test('count questions use the local layer index and keep the entire place name', () => {
+  const reader = createOmnibar({
+    layers: [
+      ...layers(),
+      { id: 'ais-live-vessels', name: 'Live Vessels' },
+      { id: 'satellites', name: 'Satellites' },
+    ],
+  });
+  for (const [line, id, place, enable] of [
+    ['how many flights near Austin?', 'flights', 'Austin', false],
+    ['how many flights are near Austin?', 'flights', 'Austin', false],
+    ['How many flights above Show Low?', 'flights', 'Show Low', false],
+    [
+      'number of vessels around Singapore',
+      'ais-live-vessels',
+      'Singapore',
+      false,
+    ],
+    ['count satellites over Japan', 'satellites', 'Japan', true],
+    [
+      'how many flights near How Hill, Norfolk',
+      'flights',
+      'How Hill, Norfolk',
+      false,
+    ],
+  ]) {
+    const request = reader.countNearRequest(line);
+    assert.deepEqual(
+      [request.layer.id, request.place, request.enable],
+      [id, place, enable],
+    );
+    assert.equal(reader.placeQuery(line), place);
+    assert.equal(reader.lookupQuery(line), null);
+    const { rows, defaultIndex } = reader.rows(line);
+    assert.deepEqual(
+      rows.map(({ kind }) => kind),
+      ['count-near-resolve'],
+    );
+    assert.equal(defaultIndex, 0);
+    const offer = reader.rows(line, {
+      nearCount: { state: 'off', place: { name: place } },
+    });
+    assert.equal(offer.rows[0].kind, 'count-near-enable');
+    assert.equal(offer.defaultIndex, enable ? 0 : -1);
+  }
+  for (const line of [
+    'How Hill',
+    'How To Train Your Dragon',
+    'Count Basie Square',
+    'how far is Austin',
+    'how many airports near Austin',
+    'flights above Austin',
+  ])
+    assert.equal(reader.countNearRequest(line), null, line);
+
+  for (const line of [
+    'how many flights near ' + 'Austin '.repeat(10),
+    'how many flights near ' + 'A'.repeat(201),
+  ]) {
+    assert.equal(reader.placeQuery(line), null);
+    assert.equal(reader.rows(line).rows[0].kind, 'count-near-status');
+    assert.equal(reader.rows(line).defaultIndex, -1);
+  }
+});

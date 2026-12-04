@@ -22,6 +22,7 @@ import {
   watch,
 } from 'vue';
 import ContextView from './views/ContextView.vue';
+import Omnibar from './views/panels/Omnibar.vue';
 import { resetListCardMemory } from './kit/ContextListCard.vue';
 import LayerPanelsView from './views/LayerPanelsView.vue';
 import PhoneTabBar from './views/panels/PhoneTabBar.vue';
@@ -17413,4 +17414,114 @@ test('countNear uses a selected entity as the center and leaves it out of its ow
   assert.ok(cards.select({ layerId: 'flights', id: 'alpha' }));
   assert.equal(cards.countNear(cards.card.identity, 'flights').value, 1);
   assert.equal(cards.card.identity.id, 'alpha');
+});
+
+test('the Omnibar selects Austin in place, then shows the same Nearby count as Context', async (t) => {
+  const flights = flightsOn(
+    [
+      { ...flight('alpha', HERE.lat, HERE.lon), onGround: false },
+      flight('bravo', HERE.lat + 0.1, HERE.lon),
+      flight('far', HERE.lat + 10, HERE.lon),
+    ],
+    { count: 3 },
+  );
+  flights.enabled = false;
+  const asks = [];
+  const { $, cards, pinia, flown, notifyLayers } = fixture(t, [flights], {
+    useInspector: false,
+    fetchImpl: async (url) => {
+      const q = new URL(String(url), 'http://localhost').searchParams.get('q');
+      if (!q) return new Response('', { status: 503 });
+      asks.push(q);
+      return Response.json({
+        features: [
+          {
+            geometry: { type: 'Point', coordinates: [HERE.lon, HERE.lat] },
+            properties: {
+              name: 'Austin',
+              country: 'United States',
+              countrycode: 'us',
+              osm_value: 'city',
+            },
+          },
+        ],
+      });
+    },
+  });
+  setContextRadiusKm(25);
+  setOverheadRangeKm(25);
+  cards.setView(localView({ lat: 47, lon: 2 }));
+  const switches = [];
+  const navigate = t.mock.fn(async () => ({ ok: true }));
+  const omnibar = useOmnibarStore(pinia);
+  omnibar.connect({
+    layers: () => [flights],
+    setLayer(id, enabled) {
+      switches.push([id, enabled]);
+      flights.enabled = enabled;
+      flights.stats = { count: 0, loading: true };
+      notifyLayers();
+      return true;
+    },
+  });
+  omnibar.connectRunner(navigate);
+  const host = document.body.appendChild(document.createElement('div'));
+  const app = createApp(Omnibar).use(pinia);
+  app.mount(host);
+  t.after(() => app.unmount());
+  const input = $('#gev-omnibar-input');
+  input.focus();
+  input.value = 'how many flights near Austin?';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await nextTick();
+  input.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+  );
+  const row = () => $('#gev-omnibar-list .omnibar-item');
+  for (let tries = 0; tries < 100 && !cards.card; tries++)
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(cards.card?.title, 'Austin');
+  assert.deepEqual(asks, ['Austin']);
+  assert.deepEqual(flown, []);
+  assert.equal(navigate.mock.callCount(), 0);
+  assert.deepEqual(switches, []);
+  assert.match(row().textContent, /Turn on Live Flights to count/);
+  row().click();
+  await nextTick();
+  assert.deepEqual(switches, [['flights', true]]);
+  assert.match(row().textContent, /Loading/);
+  flights.stats = {
+    count: 3,
+    lastUpdate: Date.now(),
+    source: 'adsb.lol',
+    loadedCountArea: { lat: 47, lon: 2, radiusKm: 463 },
+  };
+  notifyLayers();
+  await settleInspectorIndex();
+  assert.match(row().textContent, /Open Austin to count/);
+  row().click();
+  await nextTick();
+  assert.equal(navigate.mock.callCount(), 1);
+  assert.equal(
+    input.value,
+    'how many flights near Austin?',
+    'keep the answer open while coverage catches up',
+  );
+  flights.stats.loadedCountArea = { ...HERE, radiusKm: 463 };
+  notifyLayers();
+  await settleInspectorIndex();
+  const tile = $('.spot-conditions .layer-card[data-layer="flights"] strong');
+  assert.equal(tile?.textContent, '2');
+  assert.match(
+    row().textContent,
+    new RegExp(tile.textContent + ' flights within 25 km of Austin'),
+  );
+  assert.equal(navigate.mock.callCount(), 1);
+  row().click();
+  await nextTick();
+  assert.deepEqual(navigate.mock.calls[1].arguments.slice(0, 1), [
+    'fly_to_location',
+  ]);
+  assert.equal(navigate.mock.calls[1].arguments[1].latitude, HERE.lat);
+  assert.equal(navigate.mock.calls[1].arguments[1].longitude, HERE.lon);
 });

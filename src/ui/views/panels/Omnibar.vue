@@ -6,6 +6,7 @@ import { exclusiveSurfaceActive } from '../../../exclusiveSurfaces.js';
 import { airportCanLead, CALLSIGN, createOmnibar, drawAsked, escapeRegExp, readLine, VILLAGES } from '../../omnibarRows.js';
 import { RETIRED_PANEL_TARGETS } from '../../omnibarIntent.js';
 import { announcePlacePick } from '../../placePick.js';
+import { placeIdentity } from '../../placeCard.js';
 import { findAirportByCode, isAirportCode } from '../../../data/airports.js';
 import { lookupMatches } from '../../entityLookup.js';
 import { FEATURE_GUIDES, layerGuide, layerSettingsGuide, startGuide } from '../../omnibarGuide.js';
@@ -71,9 +72,11 @@ let generation = 0;
 // aborted as soon as anything newer happens, so nothing it was waiting for
 // takes the selection or the camera afterwards.
 let running = null;
+let pendingNearSelection = null;
 /** Supersede whatever the field was still running. */
 function supersede() {
   generation++;
+  pendingNearSelection = null;
   running?.abort();
   running = null;
 }
@@ -151,9 +154,11 @@ function isEntity(text) {
 
 const places = ref([]);
 const placesFor = ref('');
+const nearRequest = computed(() => reader.value.countNearRequest(query.value));
+const nearSelection = ref(null);
 let placesAbort = null;
 let placesTimer = null;
-watch(query, (value) => {
+watch([query, voiceOn], ([value]) => {
   const text = value.trim();
   clearTimeout(placesTimer);
   placesAbort?.abort();
@@ -161,7 +166,8 @@ watch(query, (value) => {
   // part that names it: never a question, a sentence, a command, a
   // switch, coordinates or an aircraft code (see placeQuery).
   // Nothing is looked up for a field hidden under voice.
-  const asked = suggester.enabled && !voiceOn.value ? reader.value.placeQuery(text) : null;
+  const near = nearRequest.value;
+  const asked = !voiceOn.value && (suggester.enabled || near) ? reader.value.placeQuery(text) : null;
   if (!asked) {
     places.value = [];
     placesFor.value = '';
@@ -173,12 +179,20 @@ watch(query, (value) => {
     try {
       const found = await suggester.suggest(asked, {
         signal: controller.signal,
-      });
+      }).catch(() => []);
       if (controller.signal.aborted) return;
-      places.value = found.slice(0, 3);
+      // The bundled place index can resolve a bare name with Photon disabled.
+      // It ignores some comma qualifiers, so only Photon resolves those.
+      const local = near && !found.length && !asked.includes(',')
+        ? await findPlace(asked).catch(() => null) : null;
+      if (controller.signal.aborted) return;
+      places.value = local ? [asPlace(local)] : found.slice(0, 3);
       placesFor.value = text;
     } catch {
-      if (!controller.signal.aborted) places.value = [];
+      if (!controller.signal.aborted) {
+        places.value = [];
+        placesFor.value = text;
+      }
     }
   }, 220);
 });
@@ -364,7 +378,7 @@ const kmBetween = (a, b) =>
 /** The place the text is about: a preset city, or the best looked-up place. */
 const stripPlace = computed(() => {
   const text = readLine(query.value);
-  if (text.length < minPlaceChars(text) || text.startsWith('>')) return null;
+  if (nearRequest.value || text.length < minPlaceChars(text) || text.startsWith('>')) return null;
   const preset = presetCityIn(text);
   if (preset) {
     const [first] = preset.pois;
@@ -633,6 +647,28 @@ const selectedNearby = computed(() => !query.value.trim() && focused.value ? ent
 // many of its items are in the place (and pass the filter), the nearest of
 // them in the strip, and a row that goes there.
 // A magnitude floor ("above M5") is read for earthquakes only.
+const AREA_TYPES = ['country', 'state', 'province', 'region', 'county', 'city', 'town'];
+function countPlace(text) {
+  const found = placesFor.value === text ? places.value : [];
+  return found.find((place) => AREA_TYPES.includes(place.type)) || found[0];
+}
+
+const nearCount = computed(() => {
+  const request = nearRequest.value;
+  if (!request?.place) return null;
+  const text = query.value.trim();
+  const place = countPlace(text);
+  if (!place) return { state: placesFor.value === text ? 'missing' : 'loading' };
+  const selection = nearSelection.value;
+  if (selection?.text !== text || selection.generation !== entityCard.selectionGeneration())
+    return { state: 'ready', place };
+  void entityCard.layerRevision;
+  void layerRevision.value;
+  const off = entityCard.allLayers().find(({ id }) => id === request.layer.id)?.enabled === false;
+  if (off) return { state: 'off', place };
+  return { ...entityCard.countNear(entityCard.card, request.layer.id), place };
+});
+
 const countQuery = computed(() => {
   const text = query.value.trim();
   const asked = reader.value.countRequest(text);
@@ -640,9 +676,7 @@ const countQuery = computed(() => {
   const { layer, minMagnitude: minMag } = asked;
   // A count is about an area: a country, state or city beats a building
   // that merely has the name in it.
-  const found_ = placesFor.value === text ? places.value : [];
-  const AREA_TYPES = ['country', 'state', 'province', 'region', 'county', 'city', 'town'];
-  const best = found_.find((place) => AREA_TYPES.includes(place.type)) || found_[0];
+  const best = countPlace(text);
   if (!best) return null;
   const rect = Array.isArray(best.extent)
     ? { west: best.extent[0], north: best.extent[1], east: best.extent[2], south: best.extent[3] }
@@ -696,9 +730,18 @@ const built = computed(() => {
       : null,
     viewPlace: viewPlace.value,
     counted: text ? countQuery.value : null,
+    nearCount: nearCount.value,
   });
 });
 const items = computed(() => built.value.rows);
+watch(nearCount, (answer) => {
+  if (!pendingNearSelection || answer?.state === 'loading') return;
+  const selection = pendingNearSelection;
+  pendingNearSelection = null;
+  if (answer?.state === 'ready' && entityCard.selectionGeneration() === selection.generation &&
+      open.value && !exclusiveSurfaceActive())
+    void choose(items.value[0], { viaKey: selection.viaKey });
+});
 
 // Named places under the selected item, for its strip. The spot is rounded
 // (about 10 km) so a moving aircraft asks again only once it has moved on.
@@ -806,6 +849,7 @@ function onInput(event) {
   // (compositionend), not sent to the place service half-written.
   if (event.isComposing) return;
   query.value = event.target.value;
+  nearSelection.value = null;
   supersede();
   busy.value = false;
   dismissed.value = false;
@@ -826,6 +870,7 @@ function reset({ blur = true } = {}) {
   busy.value = false;
   dismissed.value = true;
   query.value = '';
+  nearSelection.value = null;
   navigated.value = false;
   chosenKey.value = null;
   inStrip.value = false;
@@ -1005,7 +1050,7 @@ const keepsFocus = (viaKey) =>
   !globalThis.document?.body.classList.contains('mobile-shell');
 
 async function choose(item, { viaKey = false } = {}) {
-  if (!item || item.kind === 'none' || exclusiveSurfaceActive()) return;
+  if (!item || item.kind === 'none' || item.kind === 'count-near-status' || exclusiveSurfaceActive()) return;
   supersede();
   const current = generation;
   const controller = new AbortController();
@@ -1020,7 +1065,25 @@ async function choose(item, { viaKey = false } = {}) {
     else if (item.kind === 'sel-cockpit') entityCard.cockpit();
     else if (item.kind === 'sel-ask') entityCard.ask();
     else if (item.kind === 'sel-close') entityCard.clear({ dismiss: true });
-    else if (item.kind === 'count-show' || item.kind === 'place') {
+    else if (item.kind === 'count-near-resolve') {
+      pendingNearSelection = { generation: entityCard.selectionGeneration(), viaKey };
+      return;
+    } else if (item.kind === 'count-near-select') {
+      const request = nearRequest.value;
+      const { name, latitude: lat, longitude: lon } = item.where;
+      if (!entityCard.select(placeIdentity({ name, lat, lon }), { fly: false })) throw new Error();
+      nearSelection.value = { text: query.value.trim(), generation: entityCard.selectionGeneration() };
+      const off = entityCard.allLayers().find(({ id }) => id === request.layer.id)?.enabled === false;
+      if (off && request.enable && await controls.value?.setLayer(request.layer.id, true) === false) throw new Error();
+      return;
+    } else if (item.kind === 'count-near-enable') {
+      if (!controls.value || await controls.value.setLayer(item.id, true) === false) throw new Error();
+      return;
+    } else if (item.kind === 'count-near-open') {
+      const { type, ...where } = item.where;
+      if (!await goTo({ ...where, placeTypes: type ? [type] : [] })) return;
+      if (item.needsCoverage) return;
+    } else if (item.kind === 'count-show' || item.kind === 'place') {
       const { coords, place } = item;
       const selection = entityCard.selectionGeneration();
       if (coords && runner.value) {
@@ -1369,6 +1432,8 @@ watch(
         class="omnibar-item"
         :class="[`omnibar-item--${item.kind}`, { active: !inStrip && index === active }]"
         :aria-selected="String(!inStrip && index === active)"
+        :aria-disabled="item.kind === 'count-near-status' ? 'true' : undefined"
+        :aria-live="item.key === 'count-near' ? 'polite' : undefined"
         @mousedown.prevent
         @click="choose(item)"
         @mousemove="inStrip = false"

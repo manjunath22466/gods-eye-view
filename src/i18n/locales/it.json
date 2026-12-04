@@ -421,6 +421,7 @@
   "CONTEXT STANDBY": "CONTESTO IN ATTESA",
   "COSPAR ID": "ID COSPAR",
   "COST UNKNOWN": "COSTO SCONOSCIUTO",
+  "Count near {place}": "Conta vicino a {place}",
   "COURSE HOLD · AIS": "BLOCCO ROTTA · AIS",
   "COURSE OVER GROUND": "ROTTA SUL FONDO",
   "COVERAGE OFF": "COPERTURA OFF",
@@ -2115,6 +2116,7 @@
   "OPACITY": "OPACITÀ",
   "OPEN ORIGINAL ↗": "APRI L'ORIGINALE ↗",
   "OPEN {labels}": "APRI {labels}",
+  "Open {place} to count": "Apri {place} per contare",
   "OPT-IN": "SU ATTIVAZIONE",
   "OPTICAL PLANE · 01": "PIANO OTTICO · 01",
   "ORBIT": "ORBITA",
@@ -2268,6 +2270,7 @@
   "PILOT": "PILOTINA",
   "PITCH": "INCL.",
   "PLACE / CONDITIONS / POSITION": "LUOGO / CONDIZIONI / POSIZIONE",
+  "Place not found": "Luogo non trovato",
   "PLACES": "LUOGHI",
   "PLANNED · ": "PREVISTA · ",
   "PLANTS": "PIANTE",
@@ -2396,6 +2399,7 @@
   "Position as of {time}": "Posizione aggiornata al {time}",
   "Position surveyed (within about {m} m)": "Posizione rilevata (entro circa {m} m)",
   "Position time": "Ora della posizione",
+  "Turn on {layer} to count": "Attiva {layer} per contare",
   "Wind now": "Vento ora",
   "In view · nearest first": "In vista · prima i più vicini",
   "Not installed": "Non installata",
@@ -2403,6 +2407,16 @@
   "Not returning": "Restituzione non attiva",
   "Opacity, details": "Opacità, dettagli",
   "Cities": "Città",
+  "{count} flights within {radius} km of {place}": {
+    "one": "{count} volo entro {radius} km da {place}",
+    "other": "{count} voli entro {radius} km da {place}",
+    "many": "{count} voli entro {radius} km da {place}"
+  },
+  "{layer}: {count} items within {radius} km of {place}": {
+    "one": "{layer}: {count} elemento entro {radius} km da {place}",
+    "other": "{layer}: {count} elementi entro {radius} km da {place}",
+    "many": "{layer}: {count} elementi entro {radius} km da {place}"
+  },
   "{n} h": "{n} h",
   "{n} d": "{n} g",
   "Controlling agency": "Ente di controllo",

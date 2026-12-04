@@ -599,6 +599,32 @@ function takeFirst(clause, table) {
   return null;
 }
 
+// The target after the preposition is a single name. Its words never
+// become commands, even in places such as Clear Lake or Show Low.
+const COUNT_NEAR =
+  /^(how many|number of|count) (.+?) (?:near|around|above|over|in|at) (.+?)[?？؟]*$/i;
+
+function countNearIntent(raw, matchLayers) {
+  const match = COUNT_NEAR.exec(tidy(raw));
+  if (!match) return null;
+  const [, verb, what, where] = match;
+  const [layer] = matchLayers(
+    lowerEach(what.replace(/^the | (?:are|is)$/gi, '')),
+  );
+  if (!named(layer)) return null;
+  const place = where.trim();
+  const valid =
+    raw.length <= 200 &&
+    place.split(' ').length <= placeWordLimit(place) &&
+    !/[?？؟]/.test(place) &&
+    /[\p{L}\p{N}]/u.test(place);
+  return {
+    layer,
+    place: valid ? place : null,
+    enable: verb.toLowerCase() === 'count',
+  };
+}
+
 /**
  * Read one line into a plan.
  * @param {string} text What was typed.
@@ -615,6 +641,15 @@ export function parseOmnibar(
     /\b(black[- ]and[- ]white|b ?& ?w)\b/g,
     'noir',
   );
+  const countNear = countNearIntent(raw, matchLayers);
+  if (countNear)
+    return {
+      steps: [],
+      question: true,
+      asks: false,
+      asked: new Set(),
+      countNear,
+    };
   // `asks`: a real question, which Ask GEV may answer by default. Small talk
   // ("hi", "help") also goes to GEV, but only when picked.
   // A comma line without "?" is a place ("Why, Arizona"), not a question.

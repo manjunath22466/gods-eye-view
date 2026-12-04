@@ -415,6 +415,7 @@
   "CONTEXT STANDBY": "コンテキスト待機",
   "COSPAR ID": "COSPAR 識別子",
   "COST UNKNOWN": "コスト不明",
+  "Count near {place}": "{place}の周辺を数える",
   "COURSE HOLD · AIS": "対地針路保持 · AIS",
   "COURSE OVER GROUND": "対地針路",
   "COVERAGE OFF": "カバー範囲 オフ",
@@ -2083,6 +2084,7 @@
   "OPACITY": "不透明度",
   "OPEN ORIGINAL ↗": "元の投稿を開く ↗",
   "OPEN {labels}": "{labels}を開く",
+  "Open {place} to count": "{place}を開いて数える",
   "OPT-IN": "要有効化",
   "OPTICAL PLANE · 01": "光学面 · 01",
   "ORBIT": "周回",
@@ -2236,6 +2238,7 @@
   "PILOT": "水先船",
   "PITCH": "ピッチ",
   "PLACE / CONDITIONS / POSITION": "場所 / 天候 / 位置",
+  "Place not found": "場所が見つかりませんでした",
   "PLACES": "地点",
   "PLANNED · ": "計画 · ",
   "PLANTS": "植物",
@@ -2362,6 +2365,7 @@
   "Position as of {time}": "{time}時点の位置",
   "Position surveyed (within about {m} m)": "測量された位置（誤差約{m} m）",
   "Position time": "位置時刻",
+  "Turn on {layer} to count": "{layer}をオンにして数える",
   "Wind now": "現在の風",
   "In view · nearest first": "表示中 · 近い順",
   "Not installed": "未設置",
@@ -2369,6 +2373,12 @@
   "Not returning": "返却不可",
   "Opacity, details": "不透明度・詳細",
   "Cities": "都市",
+  "{count} flights within {radius} km of {place}": {
+    "other": "{place}から半径{radius} km以内に{count}便"
+  },
+  "{layer}: {count} items within {radius} km of {place}": {
+    "other": "{layer}：{place}から半径{radius} km以内に{count}件"
+  },
   "{n} h": "{n}時間",
   "{n} d": "{n}日",
   "Controlling agency": "管制機関",

@@ -418,6 +418,7 @@
   "CONTEXT STANDBY": "KONTEXT STANDBY",
   "COSPAR ID": "COSPAR-Kennung",
   "COST UNKNOWN": "KOSTEN UNBEKANNT",
+  "Count near {place}": "Bei {place} zählen",
   "COURSE HOLD · AIS": "KURS FIX · AIS",
   "COURSE OVER GROUND": "KURS ÜBER GRUND",
   "COVERAGE OFF": "ABDECKUNG AUS",
@@ -2099,6 +2100,7 @@
   "OPACITY": "DECKKRAFT",
   "OPEN ORIGINAL ↗": "ORIGINAL ÖFFNEN ↗",
   "OPEN {labels}": "{labels} ÖFFNEN",
+  "Open {place} to count": "{place} zum Zählen öffnen",
   "OPT-IN": "OPT-IN",
   "OPTICAL PLANE · 01": "OPTISCHE EBENE · 01",
   "ORBIT": "ORBIT",
@@ -2252,6 +2254,7 @@
   "PILOT": "LOTSENBOOT",
   "PITCH": "NEIGUNG",
   "PLACE / CONDITIONS / POSITION": "ORT / BEDINGUNGEN / POSITION",
+  "Place not found": "Ort nicht gefunden",
   "PLACES": "ORTE",
   "PLANNED · ": "GEPLANT · ",
   "PLANTS": "PFLANZEN",
@@ -2379,6 +2382,7 @@
   "Position as of {time}": "Position, Stand {time}",
   "Position surveyed (within about {m} m)": "Position vermessen (auf etwa {m} m genau)",
   "Position time": "Positionszeit",
+  "Turn on {layer} to count": "{layer} zum Zählen einschalten",
   "Wind now": "Wind jetzt",
   "In view · nearest first": "Im Blick · nächste zuerst",
   "Not installed": "Nicht installiert",
@@ -2386,6 +2390,14 @@
   "Not returning": "Keine Rückgabe",
   "Opacity, details": "Deckkraft, Details",
   "Cities": "Städte",
+  "{count} flights within {radius} km of {place}": {
+    "one": "{count} Flug im Umkreis von {radius} km um {place}",
+    "other": "{count} Flüge im Umkreis von {radius} km um {place}"
+  },
+  "{layer}: {count} items within {radius} km of {place}": {
+    "one": "{layer}: {count} Eintrag im Umkreis von {radius} km um {place}",
+    "other": "{layer}: {count} Einträge im Umkreis von {radius} km um {place}"
+  },
   "{n} h": "{n} Std.",
   "{n} d": "{n} T.",
   "Controlling agency": "Zuständige Stelle",
