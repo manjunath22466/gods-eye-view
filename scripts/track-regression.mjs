@@ -3437,6 +3437,14 @@ async function main() {
       skip('display-floor: drift clamp (harness could not seed the shared floor cache)',
         'the identity probe above failed — assertions would be meaningless');
     } else {
+      // The airborne control overlaps the grounded sprite on screen. Keep both
+      // eligible to draw so this exercises the fleet height clamp on a visible row.
+      const priorOverlap = await evalPage(() => {
+        const tuning = window.__gevFlightThinTuning;
+        const { overlap } = tuning.get();
+        tuning.set({ overlap: 0 });
+        return overlap;
+      });
       const dfDrift = await evalPage(async (lat, lon) => {
         const v = window.__godsEyeView.viewer;
         const fl = window.__godsEyeView.dataManager.layers.get('flights').module;
@@ -3457,7 +3465,7 @@ async function main() {
         await window.__dfSettle(400);
 
         const bb = window.__dfFindBB(icao);
-        if (!bb) return { error: `${icao} billboard missing` };
+        if (!bb?.show) return { error: `${icao} billboard is not visible` };
         const d0 = window.__dfCarto(bb.position);
         const driftedCells = cell(d0.lat) !== cell(lat) || cell(d0.lon) !== cell(lon);
         const driftM = Math.hypot((d0.lat - lat) * 111320,
@@ -3481,7 +3489,7 @@ async function main() {
           await window.__dfSettle(250);
           bb2 = window.__dfFindBB(icao);
           d1 = bb2 ? window.__dfCarto(bb2.position) : null;
-        } while (Date.now() < clampDeadline && (!d1 || d1.h < seeded + 1));
+        } while (Date.now() < clampDeadline && (!bb2?.show || !d1 || d1.h < seeded + 1));
         const air = window.__dfFindBB(airIcao);
         const a1 = air ? window.__dfCarto(air.position) : null;
         return {
@@ -3492,15 +3500,18 @@ async function main() {
           fixCellMesh: gf.cachedMeshFloor(lat, lon),
           fixCellFloor: gf.cachedGroundFloor(lat, lon),
           airborneH: a1 ? a1.h : null,
-          airborneFound: !!air,
+          groundedVisible: bb2?.show === true,
+          airborneVisible: air?.show === true,
         };
-      }, DF_LAT, DF_LON);
+      }, DF_LAT, DF_LON).finally(() => evalPage((overlap) => {
+        window.__gevFlightThinTuning.set({ overlap });
+      }, priorOverlap));
 
       record('display-floor: the displayed position really has drifted off the fix cell',
         dfDrift.driftedCells === true,
         dfDrift.error || `displayed ${Number(dfDrift.driftM).toFixed(0)} m from the fix (render delay × taxi speed)`);
 
-      const clampOk = Number.isFinite(dfDrift.afterH) && Number.isFinite(dfDrift.floorUnderSprite)
+      const clampOk = dfDrift.groundedVisible && Number.isFinite(dfDrift.afterH) && Number.isFinite(dfDrift.floorUnderSprite)
         && dfDrift.afterH >= dfDrift.floorUnderSprite + DISPLAY_FLOOR_LIFT_M - 0.5;
       record('display-floor: a grounded sprite never renders below the cell it drifted onto',
         clampOk,
@@ -3517,7 +3528,7 @@ async function main() {
       // Grounded-only: an AIRBORNE contact drifting over the same seeded cells
       // keeps its reported altitude — the fix-time clamp owns airborne heights.
       record('display-floor: an AIRBORNE contact over the same cells is not lifted',
-        dfDrift.airborneFound === true && Number.isFinite(dfDrift.airborneH)
+        dfDrift.airborneVisible === true && Number.isFinite(dfDrift.airborneH)
           && dfDrift.airborneH < dfDrift.seeded - 10,
         `airborne renders at ${Number(dfDrift.airborneH).toFixed(1)} m (seeded floor ${Number(dfDrift.seeded).toFixed(1)} m)`);
 
