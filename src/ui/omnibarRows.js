@@ -1030,7 +1030,7 @@ function countNearRow(request, result) {
     where,
     kind: 'count-near-open',
     label,
-    hint: request.strictFire ? '> 20 MW' : t('Go there'),
+    hint: request.strictFire ? `> ${formatNumber(20)} MW` : t('Go there'), // i18n-ignore: comparison operator and SI unit
   };
 }
 
@@ -1719,10 +1719,14 @@ export function createOmnibar({
         hint:
           publication && Number.isFinite(date)
             ? formatDate(date, {
-                dateStyle: 'medium',
-                timeStyle: 'short',
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: 'numeric',
                 timeZone: 'UTC',
-              }) + ' UTC'
+                timeZoneName: 'short',
+              })
             : entry.publisher,
       }));
       return { rows, defaultIndex: 0 };
