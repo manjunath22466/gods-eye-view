@@ -17467,7 +17467,9 @@ test('countNear uses a selected entity as the center and leaves it out of its ow
   assert.equal(cards.card.identity.id, 'alpha');
 });
 
-test('the Omnibar selects Austin in place, then shows the same Nearby count as Context', async (t) => {
+test('the phone Omnibar selects Austin without giving up focus, then shows the same Nearby count as Context', async (t) => {
+  document.body.classList.add('mobile-shell');
+  t.after(() => document.body.classList.remove('mobile-shell'));
   const flights = flightsOn(
     [
       { ...flight('alpha', HERE.lat, HERE.lon), onGround: false },
@@ -17480,6 +17482,9 @@ test('the Omnibar selects Austin in place, then shows the same Nearby count as C
   const asks = [];
   const { $, cards, pinia, flown, notifyLayers } = fixture(t, [flights], {
     useInspector: false,
+    openPanel({ reveal }) {
+      if (reveal) document.getElementById('gev-omnibar-input')?.blur();
+    },
     fetchImpl: async (url) => {
       const q = new URL(String(url), 'http://localhost').searchParams.get('q');
       if (!q) return new Response('', { status: 503 });
@@ -17532,6 +17537,7 @@ test('the Omnibar selects Austin in place, then shows the same Nearby count as C
   for (let tries = 0; tries < 100 && !cards.card; tries++)
     await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(cards.card?.title, 'Austin');
+  assert.equal(document.activeElement, input);
   assert.deepEqual(asks, ['Austin']);
   assert.deepEqual(flown, []);
   assert.equal(navigate.mock.callCount(), 0);

@@ -1097,7 +1097,10 @@ async function choose(item, { viaKey = false } = {}) {
         if (current !== generation || signal.aborted) return;
         globalThis.dispatchEvent(new CustomEvent(CONTEXT_SHOW_VIEW_EVENT, { detail: { camerasNear: { name, lat, lon } } }));
       } else {
-      if (!entityCard.select(placeIdentity({ name, lat, lon }), { fly: false })) throw new Error();
+      // The phone sheet takes focus from the Omnibar. Keep the selection ready
+      // in Context while the answer and its navigation action remain visible.
+      const reveal = !globalThis.document?.body.classList.contains('mobile-shell');
+      if (!entityCard.select(placeIdentity({ name, lat, lon }), { fly: false, reveal })) throw new Error();
       nearSelection.value = { text: query.value.trim(), generation: entityCard.selectionGeneration() };
       if (request.enable) {
         const layers = entityCard.allLayers();
