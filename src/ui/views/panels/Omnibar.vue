@@ -7,6 +7,7 @@ import { airportCanLead, CALLSIGN, createOmnibar, drawAsked, escapeRegExp, readL
 import { RETIRED_PANEL_TARGETS } from '../../omnibarIntent.js';
 import { announcePlacePick } from '../../placePick.js';
 import { placeIdentity } from '../../placeCard.js';
+import { CONTEXT_SHOW_VIEW_EVENT } from '../../contextEvents.js';
 import { findAirportByCode, isAirportCode } from '../../../data/airports.js';
 import { lookupMatches } from '../../entityLookup.js';
 import { FEATURE_GUIDES, layerGuide, layerSettingsGuide, startGuide } from '../../omnibarGuide.js';
@@ -664,9 +665,15 @@ const nearCount = computed(() => {
     return { state: 'ready', place };
   void entityCard.layerRevision;
   void layerRevision.value;
-  const off = entityCard.allLayers().find(({ id }) => id === request.layer.id)?.enabled === false;
-  if (off) return { state: 'off', place };
-  return { ...entityCard.countNear(entityCard.card, request.layer.id), place };
+  const records = entityCard.allLayers();
+  const read = (layer) => records.find(({ id }) => id === layer.id)?.enabled === false
+    ? { state: 'off' }
+    : entityCard.countNear(entityCard.card, layer.id, request.strictFire ? { minFrpExclusive: 20 } : undefined);
+  if (request.layers) return {
+    place,
+    results: request.layers.map((layer) => ({ layer, result: read(layer) })),
+  };
+  return { ...read(request.layer), place };
 });
 
 const countQuery = computed(() => {
@@ -720,6 +727,7 @@ watch(
 const built = computed(() => {
   const text = query.value.trim();
   const card = selected.value;
+  void entityCard.layerRevision;
   return reader.value.rows(text, {
     places: placesFor.value === text ? places.value : [],
     airport: codeAirport.value.for === text ? codeAirport.value.airport : null,
@@ -731,6 +739,7 @@ const built = computed(() => {
     viewPlace: viewPlace.value,
     counted: text ? countQuery.value : null,
     nearCount: nearCount.value,
+    newsReport: () => entityCard.layerModule('news')?.getSelectedFeedCard?.(),
   });
 });
 const items = computed(() => built.value.rows);
@@ -1065,17 +1074,42 @@ async function choose(item, { viaKey = false } = {}) {
     else if (item.kind === 'sel-cockpit') entityCard.cockpit();
     else if (item.kind === 'sel-ask') entityCard.ask();
     else if (item.kind === 'sel-close') entityCard.clear({ dismiss: true });
+    else if (item.kind === 'news-hormuz' || item.kind === 'news-inspect') {
+      if (item.kind === 'news-hormuz') {
+        if (!controls.value) throw new Error();
+        if (!entityCard.allLayers().find(({ id }) => id === 'news')?.enabled &&
+            await controls.value.setLayer('news', true) === false) throw new Error();
+        if (current !== generation || signal.aborted) return;
+        entityCard.layerModule('news')?.openHormuzFeed?.();
+      }
+      globalThis.dispatchEvent(new CustomEvent(CONTEXT_SHOW_VIEW_EVENT, { detail: { list: 'news' } }));
+    }
     else if (item.kind === 'count-near-resolve') {
       pendingNearSelection = { generation: entityCard.selectionGeneration(), viaKey };
       return;
     } else if (item.kind === 'count-near-select') {
       const request = nearRequest.value;
       const { name, latitude: lat, longitude: lon } = item.where;
+      if (request.cameraList) {
+        if (!controls.value) throw new Error();
+        if (!entityCard.allLayers().find(({ id }) => id === 'cctv')?.enabled &&
+            await controls.value.setLayer('cctv', true) === false) throw new Error();
+        if (current !== generation || signal.aborted) return;
+        globalThis.dispatchEvent(new CustomEvent(CONTEXT_SHOW_VIEW_EVENT, { detail: { camerasNear: { name, lat, lon } } }));
+      } else {
       if (!entityCard.select(placeIdentity({ name, lat, lon }), { fly: false })) throw new Error();
       nearSelection.value = { text: query.value.trim(), generation: entityCard.selectionGeneration() };
-      const off = entityCard.allLayers().find(({ id }) => id === request.layer.id)?.enabled === false;
-      if (off && request.enable && await controls.value?.setLayer(request.layer.id, true) === false) throw new Error();
+      if (request.enable) {
+        const layers = entityCard.allLayers();
+        for (const layer of request.layers ?? [request.layer]) {
+          if (layers.find(({ id }) => id === layer.id)?.enabled !== false) continue;
+          if (!controls.value || await controls.value.setLayer(layer.id, true) === false) throw new Error();
+          if (current !== generation || signal.aborted) return;
+        }
+      }
+      if (request.strictFire) entityCard.setLayerParams('local-firms', { confidence: 'high', minFrp: 20 });
       return;
+      }
     } else if (item.kind === 'count-near-enable') {
       if (!controls.value || await controls.value.setLayer(item.id, true) === false) throw new Error();
       return;
@@ -1433,7 +1467,7 @@ watch(
         :class="[`omnibar-item--${item.kind}`, { active: !inStrip && index === active }]"
         :aria-selected="String(!inStrip && index === active)"
         :aria-disabled="item.kind === 'count-near-status' ? 'true' : undefined"
-        :aria-live="item.key === 'count-near' ? 'polite' : undefined"
+        :aria-live="item.key.startsWith('count-near') ? 'polite' : undefined"
         @mousedown.prevent
         @click="choose(item)"
         @mousemove="inStrip = false"

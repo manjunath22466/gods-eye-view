@@ -1827,7 +1827,7 @@ export const useEntityCardStore = defineStore('gev-entity-card', () => {
    * can be a search result, a card/identity, or the current view ('view').
    * This read neither changes selection nor moves the camera.
    */
-  function countNear(target, layerId) {
+  function countNear(target, layerId, { minFrpExclusive } = {}) {
     void managerVersion.value;
     void layerRevision.value;
     void inspectorPulse.value;
@@ -1898,8 +1898,34 @@ export const useEntityCardStore = defineStore('gev-entity-card', () => {
       viewLoaded.has(layerId),
     );
     if (coverage) return { state: coverage };
+    if (minFrpExclusive !== undefined) {
+      const filter = module.getParams?.();
+      if (filter?.confidence !== 'high' || filter?.minFrp !== minFrpExclusive)
+        return unavailable;
+    }
 
     const excludeKey = subject?.key || '';
+    if (minFrpExclusive !== undefined) {
+      try {
+        const group = nearbyForLayer(dataManager(), row, center, {
+          radiusKm: radius,
+          limit: NEARBY_PAGE_SIZE,
+          minFrpExclusive,
+          excludeKey,
+          throwOnReadError: true,
+        });
+        if (!Number.isFinite(group?.count) || (!group.count && stats?.partial))
+          return unavailable;
+        return {
+          state: 'count',
+          value: group.count,
+          radius,
+          items: group.items,
+        };
+      } catch {
+        return unavailable;
+      }
+    }
     const indexed =
       !isSatellite && view.value?.center && selectedScopeOwner.value?.();
     const group =

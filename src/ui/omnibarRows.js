@@ -10,7 +10,14 @@ import { countryName } from '../data/wikidataCities.js';
 // src/ui/omnibarRows.test.mjs.
 
 import { isAirportCountryCode } from '../data/airports.js';
-import { formatNumber, getLocale, msg, t, tn } from '../i18n/index.js';
+import {
+  formatDate,
+  formatNumber,
+  getLocale,
+  msg,
+  t,
+  tn,
+} from '../i18n/index.js';
 import { parseCoordinateQuery } from '../search/coordinateParser.js';
 import { minPlaceChars } from '../search/placeSuggestions.js';
 import { shownLayerName } from './layerNames.js';
@@ -973,7 +980,12 @@ function countNearRow(request, result) {
       ...row,
       where,
       kind: 'count-near-select',
-      label: t('Count near {place}', { place }),
+      label: request.cameraList
+        ? t('Cameras')
+        : request.strictFire
+          ? layer.shown
+          : t('Count near {place}', { place }),
+      hint: request.cameraList || request.strictFire ? place : undefined,
     };
   if (result?.state === 'off')
     return {
@@ -1013,7 +1025,13 @@ function countNearRow(request, result) {
           '{layer}: {count} items within {radius} km of {place}',
           { ...labels, layer: layer.shown },
         );
-  return { ...row, where, kind: 'count-near-open', label, hint: t('Go there') };
+  return {
+    ...row,
+    where,
+    kind: 'count-near-open',
+    label,
+    hint: request.strictFire ? '> 20 MW' : t('Go there'),
+  };
 }
 
 /**
@@ -1650,8 +1668,95 @@ export function createOmnibar({
         defaultIndex: enterDefault(ordered, line, parsed, enterContext),
       };
     };
-    if (parsed.countNear)
-      return finish([countNearRow(parsed.countNear, context.nearCount)]);
+    if (
+      /^(?:what are the latest|any new|what(?:'s| is) new)(?: developments?)? (?:on|in|around|near) (?:the )?str(?:ait|iat) of hormuz[?？؟]*$/i.test(
+        line,
+      )
+    ) {
+      return {
+        rows: [
+          {
+            key: 'news-hormuz',
+            kind: 'news-hormuz',
+            icon: 'newspaper',
+            label: t('Iran–Hormuz'),
+            hint: t('News'),
+          },
+        ],
+        defaultIndex: 0,
+      };
+    }
+    const reportQuestion =
+      /^(when was the selected (?:story|report) published|which reports share this event grouping)[?？؟]*$/i.exec(
+        line,
+      );
+    const selectedReport = reportQuestion && context.newsReport?.();
+    if (reportQuestion && !selectedReport)
+      return {
+        rows: [
+          {
+            key: 'news-unavailable',
+            kind: 'count-near-status',
+            icon: 'newspaper',
+            label: t('Unavailable'),
+          },
+        ],
+        defaultIndex: -1,
+      };
+    if (reportQuestion) {
+      const report = selectedReport;
+      const date = Date.parse(report.publishedAt);
+      const publication = reportQuestion[1].toLowerCase().startsWith('when');
+      const reports = publication ? [report] : [report, ...report.grouped];
+      const rows = reports.map((entry, index) => ({
+        key: `news-report:${index}`,
+        kind: 'news-inspect',
+        icon: 'newspaper',
+        label:
+          publication && !Number.isFinite(date)
+            ? t('Unavailable')
+            : entry.title,
+        hint:
+          publication && Number.isFinite(date)
+            ? formatDate(date, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: 'UTC',
+              }) + ' UTC'
+            : entry.publisher,
+      }));
+      return { rows, defaultIndex: 0 };
+    }
+    if (parsed.countNear) {
+      const request = parsed.countNear;
+      const answer = context.nearCount;
+      const list = answer?.results
+        ? answer.results.map(({ layer, result }) => {
+            const row = countNearRow(
+              { ...request, layer },
+              { ...result, place: answer.place },
+            );
+            return {
+              ...row,
+              key: `count-near:${layer.id}`,
+              hint: result.state === 'count' ? row.hint : layer.shown,
+            };
+          })
+        : [countNearRow(request, answer)];
+      if (request.strictFire && Array.isArray(answer?.items)) {
+        list.push(
+          ...answer.items.map((item) => ({
+            key: `fire-near:${item.key}`,
+            kind: 'entity',
+            icon: 'local_fire_department',
+            identity: item.identity,
+            label:
+              item.identity.label || item.identity.name || request.layer.shown,
+          })),
+        );
+      }
+      return finish(list);
+    }
     const coordinates = placeCoordinates(text, parsed);
     const onlyPlace = parsed.steps.length === 1 && coordinates;
     const target =

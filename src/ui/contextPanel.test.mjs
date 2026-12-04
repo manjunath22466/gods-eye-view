@@ -17404,6 +17404,35 @@ test('countNear reports settled zero, loading, unavailable and uncovered feeds s
   assert.equal(cards.countNear(selected, 'flights').value, 0);
 });
 
+test('a strict FIRMS count preserves fractional FRP and excludes the boundary and unknown readings', (t) => {
+  const fires = {
+    id: 'local-firms',
+    name: 'Active Fires',
+    enabled: true,
+    stats: { count: 3, lastUpdate: Date.now() },
+    records: [20, 20.1, null].map((frp, index) => ({
+      ...HERE,
+      id: String(index),
+      frp,
+    })),
+  };
+  const { cards } = fixture(t, [fires]);
+  const layer = cards.layerModule(fires.id);
+  layer.getParams = () => ({ confidence: 'high', minFrp: 20 });
+  setContextRadiusKm(25);
+  const report = cards.countNear(HERE, fires.id, { minFrpExclusive: 20 });
+  assert.equal(report.state, 'count');
+  assert.equal(report.value, 1);
+  assert.equal(report.items[0].identity.record.frp, 20.1);
+  layer.getAnalystRecords = () => {
+    throw new Error('read failed');
+  };
+  assert.equal(
+    cards.countNear(HERE, fires.id, { minFrpExclusive: 20 }).state,
+    'unavailable',
+  );
+});
+
 test('countNear uses a selected entity as the center and leaves it out of its own layer', async (t) => {
   const flights = flightsOn([
     flight('alpha', HERE.lat, HERE.lon),

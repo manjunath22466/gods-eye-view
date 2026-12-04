@@ -605,13 +605,47 @@ const COUNT_NEAR =
   /^(how many|number of|count) (.+?) (?:near|around|above|over|in|at) (.+?)[?？؟]*$/i;
 
 function countNearIntent(raw, matchLayers) {
+  const camera =
+    /^(?:can you )?open (?:the )?(?:public )?(?:camera|cctv) list near (.+?)[?？؟]*$/i.exec(
+      tidy(raw),
+    );
+  const fire =
+    /^show only high-confidence fire detections above 20 mw near (.+?)[?？؟]*$/i.exec(
+      tidy(raw),
+    );
+  if (camera || fire) {
+    const id = camera ? 'cctv' : 'local-firms';
+    const layer = matchLayers(camera ? 'cctv' : 'fire').find(
+      (match) => match.id === id,
+    );
+    const place = (camera || fire)[1].trim();
+    if (
+      !layer ||
+      raw.length > 200 ||
+      place.split(' ').length > placeWordLimit(place) ||
+      /[?？؟]/.test(place)
+    )
+      return null;
+    return {
+      layer,
+      place,
+      enable: true,
+      ...(camera ? { cameraList: true } : { strictFire: true }),
+    };
+  }
   const match = COUNT_NEAR.exec(tidy(raw));
   if (!match) return null;
   const [, verb, what, where] = match;
-  const [layer] = matchLayers(
-    lowerEach(what.replace(/^the | (?:are|is)$/gi, '')),
-  );
-  if (!named(layer)) return null;
+  const subject = lowerEach(what.replace(/^the | (?:are|is)$/gi, ''));
+  const [layer] = matchLayers(subject);
+  const terms = subject.split(/\s+and\s+/);
+  const layers = named(layer)
+    ? [layer]
+    : terms.length === 2
+      ? terms.map((term) => matchLayers(term.replace(/^the /, ''))[0])
+      : [];
+  if (!layers.length || !layers.every(named)) return null;
+  if (layers.length === 2 && layers[0].id === layers[1].id) return null;
   const place = where.trim();
   const valid =
     raw.length <= 200 &&
@@ -619,7 +653,8 @@ function countNearIntent(raw, matchLayers) {
     !/[?？؟]/.test(place) &&
     /[\p{L}\p{N}]/u.test(place);
   return {
-    layer,
+    layer: layers[0],
+    ...(layers.length === 2 && { layers }),
     place: valid ? place : null,
     enable: verb.toLowerCase() === 'count',
   };

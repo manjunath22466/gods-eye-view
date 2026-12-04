@@ -2286,6 +2286,7 @@ export function nearbyForLayer(
     shownLayerName,
     throwOnReadError = false,
     onSnapshotFallback,
+    minFrpExclusive,
   } = {},
 ) {
   if (
@@ -2338,11 +2339,21 @@ export function nearbyForLayer(
               });
       const within = km <= radiusKm;
       if (!within && (!reach || !at || !Number.isFinite(km))) continue;
-      if (excludeKey || matchRecord || classified) {
+      if (
+        excludeKey ||
+        matchRecord ||
+        classified ||
+        minFrpExclusive !== undefined
+      ) {
         const record = source
           ? source.recordForPoint(point, Boolean(excludeKey))
           : point;
         if (isExcludedNearRecord(layerId, record, excludeKey)) continue;
+        if (
+          minFrpExclusive !== undefined &&
+          (!Number.isFinite(record?.frp) || record.frp <= minFrpExclusive)
+        )
+          continue;
         if (
           source &&
           matchRecord &&
