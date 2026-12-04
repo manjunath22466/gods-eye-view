@@ -17334,3 +17334,83 @@ for (const [direction, start, end] of [
     );
   });
 }
+
+test('countNear reports settled zero, loading, unavailable and uncovered feeds separately', async (t) => {
+  const target = { name: 'Austin', latitude: HERE.lat, longitude: HERE.lon };
+  const flights = flightsOn([], { lastUpdate: null });
+  const ships = {
+    id: 'ais-live-vessels',
+    name: 'Live Vessels',
+    enabled: true,
+    stats: {
+      count: 0,
+      lastUpdate: Date.now(),
+      loadedCountArea: { lat: 1.29, lon: 103.85, radiusKm: 100 },
+    },
+  };
+  const { cards, notifyLayers } = fixture(t, [flights, ships]);
+  setContextRadiusKm(25);
+  const count = () => cards.countNear(target, 'flights');
+  assert.equal(count().state, 'loading');
+  flights.stats = { count: 0, status: 503 };
+  notifyLayers();
+  assert.equal(count().state, 'unavailable');
+  flights.enabled = false;
+  flights.stats = { count: 0, lastUpdate: Date.now() };
+  notifyLayers();
+  assert.equal(count().state, 'unavailable');
+  flights.enabled = true;
+  notifyLayers();
+  assert.deepEqual(count(), {
+    state: 'count',
+    value: 0,
+    radius: 25,
+    label: 'Austin',
+  });
+  cards.setView(localView());
+  assert.equal(cards.countNear('view', ships.id).state, 'not-loaded');
+  ships.stats.keyRequired = true;
+  assert.equal(cards.countNear(target, ships.id).state, 'unavailable');
+  ships.stats.keyRequired = false;
+  ships.stats.loadedCountArea = { ...HERE, radiusKm: 10 };
+  assert.equal(
+    cards.countNear(target, ships.id).state,
+    'not-loaded',
+    'the whole circle must be covered',
+  );
+  ships.stats.loadedCountArea = { ...HERE, radiusKm: 30 };
+  assert.equal(cards.countNear(target, ships.id).value, 0);
+  ships.stats.partial = true;
+  assert.equal(cards.countNear(target, ships.id).state, 'unavailable');
+  flights.stats = {
+    ...flights.stats,
+    source: 'adsb.lol',
+    loadedCountArea: { lat: 40, lon: -70, radiusKm: 463 },
+  };
+  assert.equal(
+    count().state,
+    'not-loaded',
+    'panning does not change the applied fallback area',
+  );
+  flights.stats = {
+    ...flights.stats,
+    source: 'OpenSky',
+    loadedCountArea: undefined,
+  };
+  const selected = placeIdentity({ name: 'Austin', ...HERE });
+  assert.ok(cards.select(selected));
+  await settleInspectorIndex();
+  assert.equal(cards.countNear(selected, 'flights').value, 0);
+});
+
+test('countNear uses a selected entity as the center and leaves it out of its own layer', async (t) => {
+  const flights = flightsOn([
+    flight('alpha', HERE.lat, HERE.lon),
+    flight('bravo', HERE.lat + 0.1, HERE.lon),
+  ]);
+  const { cards } = fixture(t, [flights]);
+  setContextRadiusKm(25);
+  assert.ok(cards.select({ layerId: 'flights', id: 'alpha' }));
+  assert.equal(cards.countNear(cards.card.identity, 'flights').value, 1);
+  assert.equal(cards.card.identity.id, 'alpha');
+});

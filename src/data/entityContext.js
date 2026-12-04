@@ -2950,6 +2950,7 @@ export function viewSummaryForLayer(
     const nearbyBest = [];
     const overheadBest = [];
     const overheadKeys = new Set();
+    let overheadNearbyCount = 0;
     let nearbyCount = 0;
     const nearbyPopulation = dual && inspector.collectPopulation ? [] : null;
     const population = inspector?.collectPopulation ? [] : null;
@@ -3019,6 +3020,8 @@ export function viewSummaryForLayer(
               overhead.previous.has(key),
             )
           ) {
+            if (dual && !overheadKeys.has(key) && km <= inspector.radius)
+              overheadNearbyCount++;
             overheadKeys.add(key);
             // The folded card counts these too: its bar covers them.
             classified?.push(record);
@@ -3223,6 +3226,7 @@ export function viewSummaryForLayer(
     const overheadGroup = inspector?.overhead
       ? {
           count: overheadKeys.size,
+          ...(dual && { nearbyCount: overheadNearbyCount }),
           items: overheadBest.map(({ point, at, score }) =>
             spatialRow(layerId, name, read(point), at, -score),
           ),

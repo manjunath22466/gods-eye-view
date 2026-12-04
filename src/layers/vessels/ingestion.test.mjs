@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createIngestion, createVesselFeed } from './ingestion.js';
 import { KNOT_MPS } from '../../data/units.js';
-function setup(source) {
+function setup(source, readArea) {
   const feed = createVesselFeed();
   feed.enabled = true;
   feed.sessionId = 1;
@@ -12,6 +12,7 @@ function setup(source) {
   const ingestion = createIngestion({
     feed,
     readSource: () => source,
+    readArea,
     readViewer: () => ({}),
     getRowLimit: () => 500,
     readCount: () => count,
@@ -82,12 +83,17 @@ test('vessel ingestion converts source units once and retains warm records on a 
     complete: false,
     transportStatus: 'live',
   };
-  const probe = setup({
-    async getSnapshot(query) {
-      assert.equal(query.maxRows, 500);
-      return snapshot;
+  const loaded = { lat: 51.93, lon: 4.05, radiusKm: 250 };
+  let area = loaded;
+  const probe = setup(
+    {
+      async getSnapshot(query) {
+        assert.equal(query.maxRows, 500);
+        return snapshot;
+      },
     },
-  });
+    () => area,
+  );
   await probe.methods.update();
   const record = probe.applied[0][0];
   assert.equal(record.speed, 5.14444 / KNOT_MPS);
@@ -95,12 +101,15 @@ test('vessel ingestion converts source units once and retains warm records on a 
   assert.equal(probe.feed.lastUpdate, null);
   assert.equal(probe.feed.stale, true);
   assert.equal(probe.feed.count, 1);
+  assert.deepEqual(probe.feed.loadedCountArea, loaded);
+  area = { lat: 1.29, lon: 103.85, radiusKm: 250 };
   snapshot = { ...snapshot, records: [] };
   await probe.methods.update();
   assert.equal(probe.applied.length, 1);
   assert.equal(probe.feed.count, 1);
   assert.equal(probe.feed.stale, true);
   assert.equal(probe.feed.error, 'No accepted positions');
+  assert.deepEqual(probe.feed.loadedCountArea, loaded);
   assert.equal(probe.feed.loading, false);
   assert.equal(probe.feed.abort, null);
 });

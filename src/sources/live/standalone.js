@@ -399,6 +399,14 @@ export function createVesselSource({
       }
       return {
         ...vesselSnapshot(payload, { source: feedSource(response, 'Vessels') }),
+        // The built-in stream ignores the requested area. An older or
+        // alternate endpoint can still cover the area it was asked for.
+        loadedCountArea:
+          payload.countScope === 'worldwide'
+            ? null
+            : payload.countScope === 'configured-region'
+              ? undefined
+              : area,
         status: response.status,
       };
     },

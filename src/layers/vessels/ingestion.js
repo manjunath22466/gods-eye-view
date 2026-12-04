@@ -197,6 +197,10 @@ export function createIngestion({
         ...(replace && { replace }),
         ...(takesOver && { handover: true }),
       });
+      if (applied.reconciled)
+        feed.loadedCountArea = Object.hasOwn(snapshot, 'loadedCountArea')
+          ? snapshot.loadedCountArea
+          : (area ?? undefined);
       // Back at live, a snapshot that placed no vessel could not take over.
       if (takesOver) return applied.reconciled;
       // At a time, what the clock's follower is told of it.
@@ -426,6 +430,8 @@ export function createVesselFeed() {
     abort: null,
     /** The area last asked for, null for every vessel. */
     lastArea: null,
+    /** The applied snapshot’s area. Null means worldwide, undefined means unknown. */
+    loadedCountArea: undefined,
     /** Stops listening for camera moves. */
     removeViewListener: null,
   };
