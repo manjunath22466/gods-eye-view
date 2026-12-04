@@ -9215,6 +9215,16 @@ code puts them first, and otherwise the place row keeps the top, so
 stays in search. Questions can be sent through Ask GEV, which uses the
 existing typed chat.
 
+"How many flights near Austin?", "number of vessels around Singapore" and
+"count satellites over Japan" run locally. Enter resolves the place and opens
+its Context card without flying. The answer uses the same Nearby radius and
+record count as Context. Choosing the answer flies to the place. If a layer
+is off, the question offers to enable it, and a direct "count" command enables
+it on Enter. Counts are for the current layer data and filters. A feed that
+is still loading, unavailable, or has no loaded coverage for the full radius
+shows a status. For a regional feed the Omnibar can offer to open the place
+and wait for coverage there.
+
 A host that passes `entityLookup` to `createApplicationControls`
 (docs/CODE-BOUNDARIES.md, "Entity lookup provider") also has aircraft,
 ships, cameras and satellites anywhere offered for a bare name, code or
