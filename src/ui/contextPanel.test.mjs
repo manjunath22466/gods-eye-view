@@ -15440,7 +15440,7 @@ test('a folded Flights card with only overhead aircraft counts them under Overhe
     },
     row,
   ]);
-  setContextRadiusKm(10);
+  setContextRadiusKm(25);
   setOverheadRangeKm(50);
   cards.setView(localView());
   cards.select({ layerId: 'earthquakes', id: 'q1' }, { fly: false });
@@ -15450,6 +15450,9 @@ test('a folded Flights card with only overhead aircraft counts them under Overhe
   assert.equal(block.querySelector('strong').textContent, '1');
   assert.match(block.getAttribute('aria-label'), /Overhead within 50 km · 1$/);
   assert.doesNotMatch(block.getAttribute('aria-label'), /None nearby/);
+  const nearby = cards.countNear(cards.card, 'flights');
+  assert.equal(nearby.radius, 25);
+  assert.equal(nearby.value, 0);
 });
 
 function worldwideCounts() {
@@ -17426,26 +17429,34 @@ test('countNear reports settled zero, loading, unavailable and uncovered feeds s
   assert.equal(cards.countNear(selected, 'flights').value, 0);
 });
 
-test('a strict FIRMS count preserves fractional FRP and excludes the boundary and unknown readings', (t) => {
+test('a strict FIRMS count checks raw confidence and excludes the FRP boundary and unknown readings', (t) => {
   const fires = {
     id: 'local-firms',
     name: 'Active Fires',
     enabled: true,
-    stats: { count: 3, lastUpdate: Date.now() },
-    records: [20, 20.1, null].map((frp, index) => ({
-      ...HERE,
-      id: String(index),
-      frp,
-    })),
+    stats: { count: 5, lastUpdate: Date.now() },
+    records: [
+      { frp: 20, confidence: 0.9 },
+      { frp: 20.1, confidence: 0.9 },
+      { frp: 90, confidence: 0.3 },
+      { frp: 90, confidence: null },
+      { frp: null, confidence: 0.9 },
+    ].map((record, index) => ({ ...HERE, id: String(index), ...record })),
   };
   const { cards } = fixture(t, [fires]);
   const layer = cards.layerModule(fires.id);
   layer.getParams = () => ({ confidence: 'high', minFrp: 20 });
+  layer.getNearbyContextPoints = () => ({
+    points: fires.records,
+    recordForPoint: (point) => ({ ...point, confidence: 'Display label' }),
+  });
   setContextRadiusKm(25);
   const report = cards.countNear(HERE, fires.id, { minFrpExclusive: 20 });
   assert.equal(report.state, 'count');
   assert.equal(report.value, 1);
   assert.equal(report.items[0].identity.record.frp, 20.1);
+  assert.equal(report.items[0].identity.record.confidence, 'Display label');
+  delete layer.getNearbyContextPoints;
   layer.getAnalystRecords = () => {
     throw new Error('read failed');
   };
