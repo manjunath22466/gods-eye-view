@@ -1197,7 +1197,8 @@ async function main() {
       // alias opens Nearby while preserving the current mode and enabled layers.
       // ============================================================
       console.log('\nPanel === spoken — Nearby and voice use the same window');
-      const nearbyOpened = await evalPage(async () => {
+      const nearbyCenter = { lat: 30.27, lon: -97.74 };
+      const nearbyOpened = await evalPage(async ({ lat, lon }) => {
         const app = window.__godsEyeView;
         const manager = app.dataManager;
         await window.__gevVoiceCommands.runner('set_context_mode', { mode: 'off' });
@@ -1205,16 +1206,16 @@ async function main() {
           if (!manager.isEnabled(id)) await manager.setEnabled(id, true);
           manager.layers.get(id).module.stopTracking();
         }
-        const Cesium = await import('/node_modules/cesium/Build/Cesium/index.js');
-        app.viewer.camera.cancelFlight();
-        app.viewer.camera.setView({
-          destination: Cesium.Cartesian3.fromDegrees(-97.74, 30.27, 40000),
-          orientation: { heading: 0, pitch: -Math.PI / 2, roll: 0 },
-        });
         const enabledLayers = () => [...manager.layers.keys()]
           .filter((id) => manager.isEnabled(id)).sort();
         const before = enabledLayers();
         const result = await window.__gevVoiceCommands.runner('set_context_mode', { mode: 'contacts' });
+        const Cesium = await import('/node_modules/cesium/Build/Cesium/index.js');
+        app.viewer.camera.cancelFlight();
+        app.viewer.camera.setView({
+          destination: Cesium.Cartesian3.fromDegrees(lon, lat, 40000),
+          orientation: { heading: 0, pitch: -Math.PI / 2, roll: 0 },
+        });
         const state = await window.__gevVoiceCommands.runner('get_current_view_state');
         return {
           ok: result?.ok, mode: result?.mode,
@@ -1223,7 +1224,7 @@ async function main() {
           stateMode: state?.context?.mode ?? null,
           active: state?.context?.active ?? null,
         };
-      });
+      }, nearbyCenter);
       record(
         'context: contacts opens Nearby without changing layers or activating a mode',
         nearbyOpened.ok === true && nearbyOpened.mode === 'nearby'
@@ -1232,10 +1233,18 @@ async function main() {
           && JSON.stringify(nearbyOpened.before) === JSON.stringify(nearbyOpened.after),
         JSON.stringify(nearbyOpened),
       );
-      // Each layer's count is its layer card's head figure (LayerCard.vue).
-      await page.waitForFunction(() => ['flights', 'military'].every((id) =>
-        /\d/.test(document.querySelector(`.view-context .layer-card[data-layer="${id}"] .view-context__block-head strong`)?.textContent ?? ''),
-      ), { timeout: 15000 });
+      // The settled view keeps the previous card figures during camera motion.
+      // Wait for the Austin footprint before comparing those figures with the store.
+      await page.waitForFunction(async ({ lat, lon }) => {
+        const { useEntityCardStore } = await import(`${window.__gevQaSourceBase}/ui/stores/entityCard.js`);
+        const store = useEntityCardStore();
+        const center = store.settledView?.center;
+        return !store.viewMoving && center
+          && Math.abs(center.lat - lat) < 0.02 && Math.abs(center.lon - lon) < 0.02
+          && ['flights', 'military'].every((id) =>
+            /\d/.test(document.querySelector(`.view-context .layer-card[data-layer="${id}"] .view-context__block-head strong`)?.textContent ?? ''),
+          );
+      }, { timeout: 15000 }, nearbyCenter);
       const panelVsSpoken = await evalPage(async () => {
         const { useEntityCardStore } = await import(`${window.__gevQaSourceBase}/ui/stores/entityCard.js`);
         const { contextRadiusKm, overheadRangeKm } = await import(`${window.__gevQaSourceBase}/ui/contextRadius.js`);
@@ -1264,15 +1273,16 @@ async function main() {
         const inView = ['flights', 'military'].map((id) => Number(document
           .querySelector(`.view-context .layer-card[data-layer="${id}"] .view-context__block-head strong`)
           ?.textContent.replace(/[^0-9]/g, '')));
+        // Sample the scope labels with the figures, before the async voice query.
+        const scopes = ['flights', 'military'].map((id) =>
+          document.querySelector(`.view-context .layer-card[data-layer="${id}"] .layer-card__scope`)?.textContent ?? null);
         const spoken = await window.__gevVoiceCommands.runner('analyst_query', {
           layers: ['flights', 'military'],
           scope: { kind: 'radius', center, km },
         });
         return {
           center, km, counts, inView, headSource,
-          // What each card's head count covers, for a failure's evidence.
-          scopes: ['flights', 'military'].map((id) =>
-            document.querySelector(`.view-context .layer-card[data-layer="${id}"] .layer-card__scope`)?.textContent ?? null),
+          scopes,
           panelAircraft: counts.reduce((total, count) => total + count, 0),
           spokenOk: spoken?.ok,
           spokenCount: spoken?.count ?? null,
