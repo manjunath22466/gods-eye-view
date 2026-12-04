@@ -370,7 +370,7 @@ test('vessel count coverage respects the returned subscription over the requeste
   assert.deepEqual((await source.getSnapshot({ area })).loadedCountArea, area);
   assert.equal((await source.getSnapshot()).loadedCountArea, undefined);
   countScope = 'configured-region';
-  assert.equal((await source.getSnapshot({ area })).loadedCountArea, undefined);
+  assert.equal((await source.getSnapshot({ area })).loadedCountArea, false);
   countScope = 'worldwide';
   assert.equal((await source.getSnapshot({ area })).loadedCountArea, null);
 });

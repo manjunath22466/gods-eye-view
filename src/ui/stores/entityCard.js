@@ -92,19 +92,21 @@ const WORLDWIDE = new Set([
 ]);
 
 /** A camera rectangle alone says nothing about which data finished loading. */
-function nearbyCountCoverage(id, stats, center, radius, viewLoaded) {
+function nearbyCountCoverage(id, stats, center, radius) {
   const area = stats?.loadedCountArea;
   if (area === null) return null;
+  if (area === false) return 'unavailable';
   if (area) {
+    if (!Number.isFinite(area.radiusKm) || radius > area.radiusKm)
+      return 'unavailable';
     const distance = greatCircleKm(center, area);
     return distance + radius <= area.radiusKm ? null : 'not-loaded';
   }
   if (
-    viewLoaded ||
-    (id === 'flights' &&
-      /regional|adsb\.lol/i.test(
-        `${stats?.coverage || ''} ${stats?.source || ''}`,
-      ))
+    id === 'flights' &&
+    /regional|adsb\.lol/i.test(
+      `${stats?.coverage || ''} ${stats?.source || ''}`,
+    )
   )
     return 'not-loaded';
   return WORLDWIDE.has(id) ? null : 'unavailable';
@@ -1847,6 +1849,8 @@ export const useEntityCardStore = defineStore('gev-entity-card', () => {
       ['unavailable', 'degraded', 'stale'].includes(tone) ||
       stats?.keyRequired ||
       stats?.sourceUnavailable ||
+      (tone === 'fallback' &&
+        (stats?.stale || stats?.degraded || stats?.error)) ||
       Number(stats?.status) >= 400
     )
       return unavailable;
@@ -1890,13 +1894,7 @@ export const useEntityCardStore = defineStore('gev-entity-card', () => {
       Number.isFinite(swathKm) && swathKm > 0
         ? swathKm / 2
         : contextRadiusKm.value;
-    const coverage = nearbyCountCoverage(
-      layerId,
-      stats,
-      center,
-      radius,
-      viewLoaded.has(layerId),
-    );
+    const coverage = nearbyCountCoverage(layerId, stats, center, radius);
     if (coverage) return { state: coverage };
     if (minFrpExclusive !== undefined) {
       const filter = module.getParams?.();

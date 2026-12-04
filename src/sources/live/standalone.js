@@ -401,11 +401,12 @@ export function createVesselSource({
         ...vesselSnapshot(payload, { source: feedSource(response, 'Vessels') }),
         // The built-in stream ignores the requested area. An older or
         // alternate endpoint can still cover the area it was asked for.
+        // A fixed regional stream cannot certify bounds or load a new area.
         loadedCountArea:
           payload.countScope === 'worldwide'
             ? null
             : payload.countScope === 'configured-region'
-              ? undefined
+              ? false
               : area,
         status: response.status,
       };

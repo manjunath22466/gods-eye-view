@@ -17376,11 +17376,22 @@ test('countNear reports settled zero, loading, unavailable and uncovered feeds s
   ships.stats.loadedCountArea = { ...HERE, radiusKm: 10 };
   assert.equal(
     cards.countNear(target, ships.id).state,
+    'unavailable',
+    'moving cannot make the loaded radius larger than the requested radius',
+  );
+  ships.stats.loadedCountArea = { ...HERE, lat: HERE.lat + 0.2, radiusKm: 30 };
+  assert.equal(
+    cards.countNear(target, ships.id).state,
     'not-loaded',
     'the whole circle must be covered',
   );
   ships.stats.loadedCountArea = { ...HERE, radiusKm: 30 };
   assert.equal(cards.countNear(target, ships.id).value, 0);
+  ships.stats.loadedCountArea = false;
+  assert.equal(cards.countNear(target, ships.id).state, 'unavailable');
+  ships.stats.loadedCountArea = undefined;
+  assert.equal(cards.countNear(target, ships.id).state, 'unavailable');
+  ships.stats.loadedCountArea = { ...HERE, radiusKm: 30 };
   ships.stats.partial = true;
   assert.equal(cards.countNear(target, ships.id).state, 'unavailable');
   flights.stats = {
@@ -17395,6 +17406,17 @@ test('countNear reports settled zero, loading, unavailable and uncovered feeds s
   );
   flights.stats = {
     ...flights.stats,
+    stale: true,
+    loadedCountArea: { ...HERE, radiusKm: 463 },
+  };
+  assert.equal(
+    count().state,
+    'unavailable',
+    'a stale fallback cannot certify zero',
+  );
+  flights.stats = {
+    ...flights.stats,
+    stale: false,
     source: 'OpenSky',
     loadedCountArea: undefined,
   };
