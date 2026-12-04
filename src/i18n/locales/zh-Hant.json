@@ -415,6 +415,7 @@
   "CONTEXT STANDBY": "態勢待機",
   "COSPAR ID": "COSPAR 編號",
   "COST UNKNOWN": "費用未知",
+  "Count near {place}": "統計{place}附近的數量",
   "COURSE HOLD · AIS": "對地航向保持 · AIS",
   "COURSE OVER GROUND": "對地航向",
   "COVERAGE OFF": "覆蓋範圍關",
@@ -2083,6 +2084,7 @@
   "OPACITY": "不透明度",
   "OPEN ORIGINAL ↗": "打開原始來源 ↗",
   "OPEN {labels}": "打開 {labels}",
+  "Open {place} to count": "前往{place}以統計數量",
   "OPT-IN": "需啟用",
   "OPTICAL PLANE · 01": "光學平面 · 01",
   "ORBIT": "環繞",
@@ -2236,6 +2238,7 @@
   "PILOT": "引航",
   "PITCH": "俯仰",
   "PLACE / CONDITIONS / POSITION": "地點 / 狀況 / 位置",
+  "Place not found": "未找到地點",
   "PLACES": "地點",
   "PLANNED · ": "計劃 · ",
   "PLANTS": "植物",
@@ -2362,6 +2365,7 @@
   "Position as of {time}": "位置（截至 {time}）",
   "Position surveyed (within about {m} m)": "實測位置（誤差約 {m} m）",
   "Position time": "位置時間",
+  "Turn on {layer} to count": "開啟{layer}以統計數量",
   "Wind now": "當前風",
   "In view · nearest first": "視圖內 · 最近優先",
   "Not installed": "未安裝",
@@ -2369,6 +2373,12 @@
   "Not returning": "暫停還車",
   "Opacity, details": "不透明度、詳情",
   "Cities": "城市",
+  "{count} flights within {radius} km of {place}": {
+    "other": "{place}周邊{radius}公里內有{count}個航班"
+  },
+  "{layer}: {count} items within {radius} km of {place}": {
+    "other": "{layer}：{place}周邊{radius}公里內有{count}項"
+  },
   "{n} h": "{n} 小時",
   "{n} d": "{n} 天",
   "Controlling agency": "管制機構",

@@ -421,6 +421,7 @@
   "CONTEXT STANDBY": "ההקשר בהמתנה",
   "COSPAR ID": "מזהה COSPAR",
   "COST UNKNOWN": "העלות לא ידועה",
+  "Count near {place}": "ספירה ליד {place}",
   "COURSE HOLD · AIS": "החזקת מהלך · AIS",
   "COURSE OVER GROUND": "מהלך מעל הקרקע",
   "COVERAGE OFF": "כיסוי כבוי",
@@ -2115,6 +2116,7 @@
   "OPACITY": "אטימות",
   "OPEN ORIGINAL ↗": "פתח את המקור ↗",
   "OPEN {labels}": "פתח {labels}",
+  "Open {place} to count": "פתיחת {place} כדי לספור",
   "OPT-IN": "בהפעלה ידנית",
   "OPTICAL PLANE · 01": "מישור אופטי · 01",
   "ORBIT": "הקפה",
@@ -2268,6 +2270,7 @@
   "PILOT": "סירת נתב",
   "PITCH": "הטייה",
   "PLACE / CONDITIONS / POSITION": "מקום / מצב / עמדה",
+  "Place not found": "המקום לא נמצא",
   "PLACES": "מקומות",
   "PLANNED · ": "מתוכנן · ",
   "PLANTS": "צמחים",
@@ -2396,6 +2399,7 @@
   "Position as of {time}": "מיקום נכון ל-{time}",
   "Position surveyed (within about {m} m)": "מיקום שנמדד (בטווח של כ-{m} מ׳)",
   "Position time": "שעת מיקום",
+  "Turn on {layer} to count": "הפעלת {layer} כדי לספור",
   "Wind now": "רוח כעת",
   "In view · nearest first": "בתצוגה · הקרובים ביותר תחילה",
   "Not installed": "לא מותקנת",
@@ -2403,6 +2407,16 @@
   "Not returning": "לא מקבלת החזרות",
   "Opacity, details": "אטימות, פרטים",
   "Cities": "ערים",
+  "{count} flights within {radius} km of {place}": {
+    "one": "טיסה ברדיוס {radius} ק״מ מ-{place} · {count}",
+    "two": "{count} טיסות ברדיוס {radius} ק״מ מ-{place}",
+    "other": "{count} טיסות ברדיוס {radius} ק״מ מ-{place}"
+  },
+  "{layer}: {count} items within {radius} km of {place}": {
+    "one": "{layer}, פריט ברדיוס {radius} ק״מ מ-{place} · {count}",
+    "two": "{layer} · {count} פריטים ברדיוס {radius} ק״מ מ-{place}",
+    "other": "{layer} · {count} פריטים ברדיוס {radius} ק״מ מ-{place}"
+  },
   "{n} h": "{n} שע׳",
   "{n} d": "{n} ימים",
   "Controlling agency": "גורם בקרה",

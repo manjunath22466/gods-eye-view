@@ -421,6 +421,7 @@
   "CONTEXT STANDBY": "CONTEXTO EN ESPERA",
   "COSPAR ID": "ID COSPAR",
   "COST UNKNOWN": "COSTO DESCONOCIDO",
+  "Count near {place}": "Contar cerca de {place}",
   "COURSE HOLD · AIS": "BLOQUEO DE RUMBO · AIS",
   "COURSE OVER GROUND": "RUMBO SOBRE FONDO",
   "COVERAGE OFF": "COBERTURA DESACTIVADA",
@@ -2115,6 +2116,7 @@
   "OPACITY": "OPACIDAD",
   "OPEN ORIGINAL ↗": "ABRIR ORIGINAL ↗",
   "OPEN {labels}": "ABRIR {labels}",
+  "Open {place} to count": "Abre {place} para contar",
   "OPT-IN": "OPCIONAL",
   "OPTICAL PLANE · 01": "PLANO ÓPTICO · 01",
   "ORBIT": "ÓRBITA",
@@ -2268,6 +2270,7 @@
   "PILOT": "PRÁCTICO",
   "PITCH": "INCL.",
   "PLACE / CONDITIONS / POSITION": "LUGAR / CLIMA / POSICIÓN",
+  "Place not found": "No se encontró el lugar",
   "PLACES": "LUGARES",
   "PLANNED · ": "PLANIFICADA · ",
   "PLANTS": "PLANTAS",
@@ -2396,6 +2399,7 @@
   "Position as of {time}": "Posición a las {time}",
   "Position surveyed (within about {m} m)": "Posición medida (margen de unos {m} m)",
   "Position time": "Hora de posición",
+  "Turn on {layer} to count": "Activa {layer} para contar",
   "Wind now": "Viento ahora",
   "In view · nearest first": "En vista · más cercanos primero",
   "Not installed": "No instalada",
@@ -2403,6 +2407,16 @@
   "Not returning": "No admite devoluciones",
   "Opacity, details": "Opacidad, detalles",
   "Cities": "Ciudades",
+  "{count} flights within {radius} km of {place}": {
+    "one": "{count} vuelo en un radio de {radius} km de {place}",
+    "other": "{count} vuelos en un radio de {radius} km de {place}",
+    "many": "{count} vuelos en un radio de {radius} km de {place}"
+  },
+  "{layer}: {count} items within {radius} km of {place}": {
+    "one": "{layer}: {count} elemento en un radio de {radius} km de {place}",
+    "other": "{layer}: {count} elementos en un radio de {radius} km de {place}",
+    "many": "{layer}: {count} elementos en un radio de {radius} km de {place}"
+  },
   "{n} h": "{n} h",
   "{n} d": "{n} d",
   "Controlling agency": "Organismo de control",

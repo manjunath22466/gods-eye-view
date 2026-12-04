@@ -421,6 +421,7 @@
   "CONTEXT STANDBY": "CONTEXTO EM ESPERA",
   "COSPAR ID": "ID COSPAR",
   "COST UNKNOWN": "CUSTO DESCONHECIDO",
+  "Count near {place}": "Contar perto de {place}",
   "COURSE HOLD · AIS": "TRAVA DE RUMO · AIS",
   "COURSE OVER GROUND": "RUMO NO FUNDO",
   "COVERAGE OFF": "COBERTURA DESLIG.",
@@ -2115,6 +2116,7 @@
   "OPACITY": "OPACIDADE",
   "OPEN ORIGINAL ↗": "ABRIR ORIGINAL ↗",
   "OPEN {labels}": "ABRIR {labels}",
+  "Open {place} to count": "Abra {place} para contar",
   "OPT-IN": "ATIV. PELO OPERADOR",
   "OPTICAL PLANE · 01": "PLANO ÓPTICO · 01",
   "ORBIT": "ORBITANDO",
@@ -2268,6 +2270,7 @@
   "PILOT": "PRÁTICO",
   "PITCH": "INCL.",
   "PLACE / CONDITIONS / POSITION": "LUGAR / CONDIÇÕES / POSIÇÃO",
+  "Place not found": "Local não encontrado",
   "PLACES": "LUGARES",
   "PLANNED · ": "PLANEJADO · ",
   "PLANTS": "PLANTAS",
@@ -2396,6 +2399,7 @@
   "Position as of {time}": "Posição em {time}",
   "Position surveyed (within about {m} m)": "Posição levantada (margem de cerca de {m} m)",
   "Position time": "Hora da posição",
+  "Turn on {layer} to count": "Ative {layer} para contar",
   "Wind now": "Vento agora",
   "In view · nearest first": "Na vista · mais próximos primeiro",
   "Not installed": "Não instalada",
@@ -2403,6 +2407,16 @@
   "Not returning": "Sem devolução",
   "Opacity, details": "Opacidade, detalhes",
   "Cities": "Cidades",
+  "{count} flights within {radius} km of {place}": {
+    "one": "{count} voo em um raio de {radius} km de {place}",
+    "other": "{count} voos em um raio de {radius} km de {place}",
+    "many": "{count} voos em um raio de {radius} km de {place}"
+  },
+  "{layer}: {count} items within {radius} km of {place}": {
+    "one": "{layer}: {count} item em um raio de {radius} km de {place}",
+    "other": "{layer}: {count} itens em um raio de {radius} km de {place}",
+    "many": "{layer}: {count} itens em um raio de {radius} km de {place}"
+  },
   "{n} h": "{n} h",
   "{n} d": "{n} d",
   "Controlling agency": "Órgão de controle",
