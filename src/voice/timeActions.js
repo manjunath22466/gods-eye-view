@@ -2,8 +2,8 @@
  * `control_time`: the world timeline by voice. Every change goes through the
  * timeline's own store (`useWorldTimeStore`), as its Play, speed, Live and
  * slider controls do, so the reachable span, play's stop at the track's end
- * and the return to live behave the same. A seek is held to the span the
- * slider shows, as the slider holds a drag, and the answer says so.
+ * and the return to live use the same clock. A seek is held to the full
+ * world span, including time outside a selected flight's recording.
  *
  * Results state what the clock does after the call (the time shown, live or
  * not, playing or not, the speed), never what was asked.
@@ -23,7 +23,13 @@ export const TIME_SPEEDS = Object.freeze([
 /** Spoken names of the speeds. */
 const SPEED_WORDS = Object.freeze({
   real: 'real time',
+  tenSeconds: 'ten seconds per second',
+  thirtySeconds: 'thirty seconds per second',
   minute: 'one minute per second',
+  twoMinutes: 'two minutes per second',
+  fiveMinutes: 'five minutes per second',
+  tenMinutes: 'ten minutes per second',
+  thirtyMinutes: 'thirty minutes per second',
   hour: 'one hour per second',
   day: 'one day per second',
   week: 'one week per second',
@@ -180,7 +186,7 @@ export function parseVoiceTime(at, dayOffset = 0, nowMs = Date.now()) {
 function readout(store, nowMs) {
   const time = store.time;
   const timeMs = time.live ? nowMs : time.timeMs;
-  const span = time.span;
+  const span = store.worldSpan();
   return {
     supported: Boolean(time.supported),
     live: Boolean(time.live),
@@ -410,7 +416,7 @@ export function controlTime(args = {}, { store, scenePlaying, now } = {}) {
       args.relativeTo === 'now' || store.time.live ? nowMs : store.time.timeMs;
     targetMs = base + minutes * MINUTE_MS;
   }
-  const span = store.time.span;
+  const span = store.worldSpan();
   if (!span)
     return refuse(
       action,
@@ -418,7 +424,7 @@ export function controlTime(args = {}, { store, scenePlaying, now } = {}) {
       'No layer that is on has time to show, so there is no timeline to move.',
       { supported: false },
     );
-  // Held to the span, as the slider holds a drag.
+  // Hold the seek to the span covered by the world's layers.
   const clampedMs = Math.min(span.end, Math.max(span.start, targetMs));
   const clamped = clampedMs !== targetMs;
   // An exact time: only the readout's own few seconds count as now.

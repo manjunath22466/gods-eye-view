@@ -237,6 +237,8 @@ export function createFlightSnapshotRenderer({
               // Drawn at an invented height: a trail seeded from history keeps no
               // position for it.
               inventedHeight: meta.renderAltitudeInvented === true,
+              estimated: meta.estimated === true,
+              breakBefore: meta.positionJumped === true,
               // Whether this report was on the ground: a trail backfill joins it
               // only across a landing or take-off it saw.
               onGround: meta.onGround === true,
@@ -370,6 +372,8 @@ export function createFlightSnapshotRenderer({
       if (!currentIcaos.has(icao24)) absentIds.push(icao24);
     }
     for (const icao24 of absentIds) {
+      if (icao24 === flightState._trackedIcao && flightState.replay?.active())
+        continue;
       const absence = replace
         ? 'remove'
         : handover

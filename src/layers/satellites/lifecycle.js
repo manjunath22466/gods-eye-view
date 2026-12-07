@@ -26,7 +26,7 @@ export function createLifecycle({
       if (!layerState._enabled || !layerState._catalog.size) return null;
       const now = worldClock.wallNow();
       return {
-        start: now - SATELLITE_COVERAGE_MS,
+        start: layerState.replayStart(now),
         end: now + SATELLITE_COVERAGE_MS,
       };
     },
@@ -103,6 +103,7 @@ export function createLifecycle({
     },
 
     enable(viewer) {
+      layerState._replayReference = null;
       layerState._enabled = true;
       // Drawn as often as the dots move on screen (rendering.js, the pace).
       parts.rendering._startPace();

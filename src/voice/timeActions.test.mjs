@@ -5,7 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bindFakeCesiumCamera } from '../testSupport/fakeCameraPort.mjs';
 import { createPinia } from 'pinia';
-import { worldClock } from '../time/worldClock.js';
+import { fromDegrees } from '../geo/ellipsoid.js';
+import { createFlightReplay } from '../layers/flights/trackReplay.js';
+import { FLIGHT_REPLAY_ID, worldClock } from '../time/worldClock.js';
 import { useWorldTimeStore } from '../ui/stores/worldTime.js';
 import {
   controlTime,
@@ -43,6 +45,56 @@ function timedLayer(t, hours = 6) {
     release();
   });
 }
+
+test('voice seeks across world coverage while a selected flight focuses the ruler', (t) => {
+  const store = timeStore(t);
+  const now = Date.now();
+  const start = now - HOUR;
+  const end = now + HOUR;
+  const flightStart = now - 600_000;
+  const flightEnd = now - 60_000;
+  t.after(worldClock.hold('rocket-launches'));
+  t.after(
+    worldClock.register({
+      id: 'rocket-launches',
+      coverage: () => ({ start, end }),
+    }),
+  );
+  const replay = createFlightReplay({ onChange() {} });
+  t.after(replay.clear);
+  replay.update(
+    [
+      { timeMs: flightStart, position: fromDegrees(12, 34, 6000) },
+      { timeMs: flightEnd, position: fromDegrees(13, 34, 6000) },
+    ],
+    'REPLAY42',
+  );
+  assert.equal(store.time.span.start, flightStart);
+  const context = { store, now: () => now };
+  const status = controlTime({ action: 'status' }, context);
+  assert.equal(Date.parse(status.earliestIso), start);
+  assert.equal(Date.parse(status.latestIso), end);
+
+  const seekTo = (target) => {
+    const result = controlTime(
+      { action: 'seek', at: new Date(target).toISOString() },
+      context,
+    );
+    assert.equal(result.ok, true);
+    assert.equal(result.clamped, false);
+    assert.equal(worldClock.now(), target);
+    assert.equal(worldClock.lastSeekSource(), null);
+    assert.equal(replay.active(), false);
+  };
+  const insideFlight = (flightStart + flightEnd) / 2;
+  for (const target of [start, end, insideFlight]) {
+    worldClock.goLive();
+    seekTo(target);
+  }
+  worldClock.seek(insideFlight, { source: FLIGHT_REPLAY_ID });
+  assert.equal(replay.active(), true);
+  seekTo(end);
+});
 
 test('times are read on the local clock unless they name a zone', () => {
   const now = new Date(2026, 10, 30, 9, 30).getTime();
@@ -306,7 +358,7 @@ test('play, pause, speed and live go through the timeline store and report the r
   assert.deepEqual(badSpeed.speeds, [...TIME_SPEEDS]);
 });
 
-test('play at the end of the track starts again from the start, as the Play button does', (t) => {
+test('a voice Play command at the end of the track starts again from the start', (t) => {
   const store = timeStore(t);
   // A track that runs into the future (a satellite's), so its end is not now.
   const release = worldClock.hold('voice-test-future');

@@ -443,6 +443,18 @@ export function createMotion({
     )
       return flightState._cachedDRPosition;
 
+    if (flightState.replay?.active() && icao24 === flightState._trackedIcao) {
+      const display = flightState._trackedPosHolder;
+      flightState._cachedDRCourse = flightState.replay.pose(display);
+      flightState._cachedDRPosition = display;
+      flightState._cachedDRFrame = frame;
+      flightState._cachedDRPlaced = false;
+      flightState._drReconcileIcao = icao24;
+      flightState._drReconcileValid = true;
+      publishTrackedFocus(icao24, display);
+      return display;
+    }
+
     // Does the reconciliation state belong to THIS aircraft? (Capture before overwriting
     // _drReconcileIcao, so a track switch doesn't inherit the old plane's _drPrevRaw.)
     const sameTrack =
@@ -571,22 +583,21 @@ export function createMotion({
     flightState._drPrevWorldMs = worldMs;
     flightState._drReconcileValid = true;
     flightState._cachedDRPosition = display;
-    const focusSizePx = _trackedFocusSizePx(
-      icao24,
-      flightState._cachedDRPosition,
-    );
-    // Publish only the exact per-frame display cache the tracked billboard/camera
-    // consumes. Re-running DR from a later frame phase recreates the historical
-    // target-vs-camera jitter bug.
+    publishTrackedFocus(icao24, display);
+    return display;
+  }
+
+  // Follow, detection and the billboard share one position per frame.
+  function publishTrackedFocus(icao24, display) {
+    const sizePx = _trackedFocusSizePx(icao24, display);
     publishFocusTargetAt({
       ownerLayer: 'flights',
       id: icao24,
       viewer: flightState._viewer,
-      displayPosition: flightState._cachedDRPosition,
-      widthPx: focusSizePx,
-      heightPx: focusSizePx,
+      displayPosition: display,
+      widthPx: sizePx,
+      heightPx: sizePx,
     });
-    return display;
   }
 
   /** The tracked plane's current display position WITHOUT recomputing — the exact value the
@@ -761,6 +772,7 @@ export function createMotion({
    *  the same aircraft can never disagree across the handoff. */
 
   function _trackedDisplayCourse() {
+    if (flightState.replay?.active()) return flightState._cachedDRCourse ?? 0;
     const info = flightState.records.data.get(flightState._trackedIcao);
     const fallback = (info && info.true_track) || 0;
     const cacheValid =

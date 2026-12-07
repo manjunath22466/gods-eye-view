@@ -1,4 +1,5 @@
 import { DEFAULT_SATELLITE_CLASSES } from './classes.js';
+import { SATELLITE_COVERAGE_MS } from './policy.js';
 import { worldClock, worldTimeFor } from '../../time/worldClock.js';
 
 export function createState({ services }) {
@@ -201,9 +202,21 @@ export function createState({ services }) {
 
   state._cockpitHiddenDot = false;
 
-  /** The time satellites are propagated to, in epoch ms. */
+  state._replayReference = null;
+  state.replayStart = (now) => {
+    // Keep the coverage boundary in place while the shared clock is replaying.
+    if (worldClock.isLive() || state._replayReference === null)
+      state._replayReference = now;
+    return state._replayReference - SATELLITE_COVERAGE_MS;
+  };
 
-  state.now = worldTimeFor('satellites');
+  /** Hold the first supported orbit sample during earlier world replay. */
+  const readWorldTime = worldTimeFor('satellites');
+  state.now = () => {
+    const time = readWorldTime();
+    if (worldClock.isLive()) return time;
+    return Math.max(time, state.replayStart(worldClock.wallNow()));
+  };
 
   /** The catalog changed, so the time satellites can be shown at may have. */
 

@@ -1978,16 +1978,15 @@ action's ranges.
 
 ## Bottom-corner placement
 
-From 1200px the command dock and the World Timeline sit 74px above the
-bottom edge, and the map attribution row sits on the bottom edge on the Power
-Up baseline (bottom right when the page runs right to left, where the corner
+From 1200px the World Timeline transport sits 3px above the bottom edge.
+The map attribution row sits on the bottom edge on the Power Up baseline (bottom right when the page runs right to left, where the corner
 row moves to the bottom left). A credit line too long for the space before the
 corner row wraps upward instead of running under it. The Tactical bottom-right
 readout (GSD / ALT / AIS) sits 8px above the Power Up row and the Tactical and
 Minimal coordinates start level with it; right to left, where the attribution
-row is under it, the readout sits 1.5rem higher and clears two lines of it. The World Timeline is 44rem narrower
-than the screen there, so it sits between the corners and they stay put while
-it shows. Toasts keep 12px above the raised dock, and the chat and voice panel
+row is under it, the readout sits 1.5rem higher and clears two lines of it. The
+wide World Timeline spans up to 1440px with 1.5rem side margins. The attribution
+and Power Up flank the transport. The HUD and command dock clear the ruler. Toasts keep 12px above the raised dock, and the chat and voice panel
 height budgets subtract its rise. Below 1200px the dock reaches the bottom
 corners, so it keeps to the bottom edge, the attribution row sits above it and
 the coordinates clear the row's logo line. In the desktop Omnibar layout the
@@ -2288,21 +2287,21 @@ Weather combines the GFS/ECMWF surface forecast with three observation layers:
 NOAA Rain radar (CONUS), Satellite clouds (regional GOES or slower global infrared),
 and lightning density. One transient observed
 clock moves all enabled observation rows with the world clock; the world
-timeline is the only time control. Each product's advertised times span time on
-that timeline but are not marks on it: the timeline marks only events (launches,
-and earthquakes of magnitude 6 and up while that layer is on), so its arrow keys
-step to those, or along the track where there are none. A mark may carry a
-label (a launch's mission name, cut to 27 characters in capitals as the mission
-index shows names; an earthquake's magnitude and place). Marks merge on their
-whole label; one longer than 60 characters (graphemes, so an emoji is never
-split) then shows cut, ending in `…`, and a label is never wider than the
-track. A zoom or
-a pan clears a hovered label. The pointer within
-6 px of a tick shows its label over the track, and a tap there goes to the
-mark's time exactly; a tap elsewhere goes to the time under it and a drag
-scrubs. With the handle on a mark, its label follows the time in the handle's
-`aria-valuetext` and shows over the track while the handle has focus. The
-coverage contract is in [APPLICATION.md](./APPLICATION.md). Each product selects its
+timeline is the only time control. Each product advertises coverage without
+adding a mark per frame. Key events, such as launches and magnitude 6 and
+higher earthquakes, appear as dots when their layer is enabled. Hovering a
+dot shows a short label below it and selecting one seeks to its exact time.
+The detailed ruler pans under a fixed center playhead and shows the selected
+event on its bottom line. The collapsed ruler shows the full range and moves
+its thumb to the current time, with a date and time tooltip on hover, focus or
+drag. Left and Right scrub by the selected speed's simulated time per second.
+Up and Down step through nearby event marks. Scroll or drag to scrub,
+and double-click or double-tap to return to live, also reachable from the
+transport. Coverage through the current time uses layer colors as playback
+passes each column. Future coverage, key marks and layer markers use grey in
+each ruler view. Satellites hold the first sample of their coverage during
+earlier replay, then move as the playhead enters their range. See the coverage
+contract in [APPLICATION.md](./APPLICATION.md). Each product selects its
 nearest frame at or before the world time, never a future frame or an
 interpolation.
 The maximum gap is 30 minutes for radar, regional infrared and lightning, and
@@ -2332,7 +2331,8 @@ switch, and satellite cloud filter.
 The catalog exposes `weatherClock` and destroys it with its lifetime signal. It
 has no time controls of its own: `weatherClock.world` is the world clock it
 follows, where time moves. The World Timeline's Play button leaves the clock
-live when it is already live. A weather layer also exposes `play`, `latest`
+live when it is already live and holds the end when replay is finished. It
+resumes from the selected time after a pause, scrub or speed change. A weather layer also exposes `play`, `latest`
 and `step` parameters; `step` goes to the previous or next weather frame. The layer's `play` starts from the beginning of the
 covered time when invoked at Live or at the end. It runs at the world clock's
 rate and does nothing when every product the layer shows is suspended or when
@@ -3607,6 +3607,16 @@ same-origin routes. Aircraft observations distinguish barometric metres from
 WGS84 ellipsoid metres and retain source position/contact epochs; vessel records
 retain separate heading/course and sea-surface datum. History is a best-effort
 addition to the locally accumulated trail, never a promise of complete coverage.
+
+Selecting a civil flight with at least two connected recorded positions focuses
+the World Timeline on that track. The highlighted segments show recorded
+coverage from the existing provider backfill and locally retained reports.
+Scrubbing into it on the ruler follows the selected aircraft, and Play advances
+along its track. Selecting a flight while another layer is replaying leaves that
+playback where it is until the timeline is moved into the flight’s track. In a gap the aircraft holds its last recorded position. Playback pauses
+at the final fix. The end button returns the camera and clock to Live, using
+the current feed for that aircraft. Other aircraft keep showing their live
+observations.
 
 Snapshot coverage, completeness and freshness are separate fields. A partially
 admitted aircraft snapshot retains absent contacts for up to five minutes before
@@ -9162,7 +9172,7 @@ down | auth-failed` (plus `missing-key`/`unsupported`) with
 - **Token flow**: browser fetches a short-lived client secret from `/api/realtime/token`; the Vite middleware uses `OPENAI_API_KEY` by default, or the signed-in local ChatGPT/Codex OAuth access token when OAuth was explicitly selected in Provider Settings, and posts the full session config (instructions, tool schemas, VAD, truncation) to `api.openai.com/v1/realtime/client_secrets`. Both long-lived credentials stay server-side; OAuth minting is loopback-only. SDP exchange goes directly to `api.openai.com/v1/realtime/calls` with the ephemeral token. With no OpenAI key the token route answers `503` with code `API_KEY_MISSING`, and the voice control shows `Needs OPENAI_API_KEY — add it in Provider Settings` in the interface language, reworded on a language change, without the microphone-permission hint.
 - **Session defaults** (env-tunable): model `gpt-realtime-2` (or `gpt-realtime-2.1-mini` when the MINI tier is selected — see the model-tier entry below), voice `marin`, reasoning effort `low`, semantic VAD with low eagerness, no response interruption, context window truncated to ~3,000 post-instruction tokens with 0.5 retention ratio — the conversational window stays short because map state is fetched live per turn.
 - **Thirty-seven tools** (thirty-six in a session without `OVERPASS_UPSTREAMS`, which adds `osm_query`; argument schemas in `src/voice/actionSchemas.js`, served with their descriptions by `server/providers/openai/tools.js`, executed client-side in `src/voice/gevActions.js`): `fly_to_location`, `select_nearest_aircraft`, `show_street_level`, `adjust_camera_zoom`, `zoom_to_globe`, `set_layer_visibility`, `show_data_layers_menu`, `set_panel_open`, `set_voice_inactivity_timeout`, `set_visual_style`, `get_entity_context`, `get_current_view_state`, `set_hud`, `set_cyber_sonar`, `set_detection`, `set_map_stack`, `set_post_processing`, `control_scene`, `control_time`, `control_cctv`, `set_context_mode`, `control_cockpit`, `control_radio`, `track_entity`, `stop_tracking`, `frame_overhead`, `annotate_map`, `clear_annotations`, `move_camera`, `fly_route`, `analyst_query`, `filter_flights`, `resolve_area`, `find_imagery`, `osm_query`, `next_iss_pass`, and `next_satellite_pass`. The argument schemas have this one portable owner; the provider pairs them with separate description-only metadata, `osm_query` also adds its one prompt sentence, and description customization cannot replace argument types, enum values or required fields.
-- **Time by voice** (`control_time`, `src/voice/timeActions.js`): `status`, `seek`, `play`, `pause`, `speed` and `live` act on the world timeline through its own store (`useWorldTimeStore`, `src/ui/stores/worldTime.js`), as its Play, speed, Live and slider controls do. A seek takes either `at` (an ISO date-time, read on the person's clock unless it ends in `Z` or an offset; a bare date is its midnight; a time of day such as `18:00` falls on today's date plus `dayOffset` days, never relative to the time shown) or `offsetMinutes` (from the time shown, or from now with `relativeTo: 'now'`). It is held to the span the slider shows, reporting `clamped` and which end, and pauses play as a slider drag does; only the readout's own five seconds of now count as live, so "rewind a minute" never lands back on live. `play` never toggles a playing clock off and does nothing while live (play runs from a past time); at a track's end it starts again from the start, and play's stop at the end and return to live are the store's own. Speeds are the timeline's (`real`, `minute`, `hour`, `day`, `week`). Every result reports the time shown (UTC and local with its offset), live, playing and speed, the earliest and latest reachable times, and the local date, weekday and time zone; it says what happened, not what was asked. With no layer that has time to show (`supported` false) every move is refused (`NO_TIMELINE`), and while a scene plays (`sceneDirector.running`) every move is refused (`SCENE_PLAYING`), since the scene sets the clock itself. The runner's existing refusal of every action while the full-screen browsing view owns the globe applies here too.
+- **Time by voice** (`control_time`, `src/voice/timeActions.js`): `status`, `seek`, `play`, `pause`, `speed` and `live` act on the world timeline through its own store (`useWorldTimeStore`, `src/ui/stores/worldTime.js`), as its Play, speed, Back to live and slider controls do. A seek takes either `at` (an ISO date-time, read on the person's clock unless it ends in `Z` or an offset; a bare date is its midnight; a time of day such as `18:00` falls on today's date plus `dayOffset` days, never relative to the time shown) or `offsetMinutes` (from the time shown, or from now with `relativeTo: 'now'`). It is held to the available world time, including coverage outside a focused flight recording. It reports `clamped` and which end, and pauses play as a slider drag does; only the readout's own five seconds of now count as live, so "rewind a minute" never lands back on live. `play` never toggles a playing clock off and does nothing while live (play runs from a past time); at a track's end it starts again from the start, and play's stop at the end and return to live are the store's own. Voice can select `real`, `minute`, `hour`, `day` and `week`. It can report the additional speeds selected in the timeline. Every result reports the time shown (UTC and local with its offset), live, playing and speed, the earliest and latest reachable times, and the local date, weekday and time zone; it says what happened, not what was asked. With no layer that has time to show (`supported` false) every move is refused (`NO_TIMELINE`), and while a scene plays (`sceneDirector.running`) every move is refused (`SCENE_PLAYING`), since the scene sets the clock itself. The runner's existing refusal of every action while the full-screen browsing view owns the globe applies here too.
 - **Layers turned on by the request**: a voice request that acts on a layer that is off turns it on itself (`turnLayersOn`/`withLayersOn` in `src/voice/gevActions.js`, through `set_layer_visibility` with the request's origin), waits at most 8 s for its first data and then carries on: `control_cctv` (CCTV), `track_entity` for fires (FIRMS), `frame_overhead` (the framed layer), and `set_panel_open` for Radio and Cameras. A question (`analyst_query`) and a Cockpit entry (`control_cockpit` with a `targetLayer`) instead report the layer that is off and the calls that turn it on; their `enableLayers: true` argument turns it on and carries on in the same call. The answer carries `layersTurnedOn` or `layerTurnedOn`; a layer still loading after the wait, or one that could not be turned on, is said as such. Weather opens Inspect when a weather layer is on or Inspect can show point weather. Recent Imagery opens Inspect while its layer is on. Back returns to a card set aside by either request.
 - **Flights filter by voice** (`filter_flights`, `src/voice/flightFilterActions.js`): `set` shows only the named categories (the Flights row's chip state, so the chips show it), airlines (ICAO airline designators) and types (ICAO type designators). `set` replaces the whole filter: a part it does not name is cleared (every category shown, no airline, no type), so "only Delta helicopters" names both and "just the helicopters" after "only Delta" shows every airline's helicopters. A scene's Flights params without `airlines` or `types` (one saved before the filter) clear them. `clear` shows every flight again; `status` reads the filter. Codes are upper-cased and each kept once before the limit of twenty per list is checked. `set` turns Flights on if it is off; `status` and `clear` answer that it is off (`LAYER_OFF`) and change nothing. It changes the layer through the manager with the request's intent origin, as a chip click does, and answers with the number of flights the layer then draws once the poll or snapshot load a widened filter brings forward is applied (at most eight seconds; past that, or when that poll failed or was not made because the feed is backing off, it says the count may still rise). The airline and type filter is saved with the layer state and share links.
 

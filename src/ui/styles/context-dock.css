@@ -21,6 +21,16 @@
   --context-dock-bottom: var(--tactical-hud-bottom);
 }
 
+/* With a wide World Timeline, leave the readout row below the column. */
+body.context-docked:not(.cockpit-mode):where(.has-world-timeline *):where(
+    :not(.mobile-shell, .scene-playback-mode, .ui-clean-view, .recording-mode)
+  ) {
+  --context-dock-bottom: max(
+    var(--tactical-hud-bottom),
+    calc(var(--world-timeline-clearance) + 3.25rem)
+  );
+}
+
 /* The column runs from below the top row to the readout or the viewport floor. */
 body.context-docked #right-context-rail {
   z-index: 170;

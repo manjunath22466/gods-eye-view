@@ -120,12 +120,19 @@
   bottom: var(--tactical-hud-bottom);
 }
 
+body:not(.cockpit-mode):where(.has-world-timeline *):where(
+    :not(.mobile-shell, .ui-clean-view, .recording-mode)
+  )
+  #intel-hud[data-variant='tactical']
+  .hud-bottom-right {
+  bottom: var(--world-timeline-clearance);
+}
+
 /* From 1200px the dock sits 74px up (command-dock.css) and clears both
    corners, which are at most ~340px wide beside a ~500px dock. The readout
    sits 8px above the bottom-right corner row (Power Up and the language
    picker: 32px tall, 14px up) and the coordinates start level with it. The
-   World Timeline sits on the dock's floor between the corners (44rem
-   narrower than the screen), so the corners stay put while it shows. */
+   wide World Timeline moves the bottom readouts above its ruler. */
 @media (min-width: 1200px) {
   :root {
     --tactical-hud-bottom: 3.375rem;
@@ -142,11 +149,7 @@
   :root[data-scope-mask='off']
     #intel-hud[data-variant='minimal']
     .hud-bottom-left {
-    bottom: calc(3.375rem + 26px);
-  }
-
-  #world-timeline {
-    width: min(820px, calc(100vw - 44rem));
+    bottom: max(calc(3.375rem + 26px), var(--world-timeline-clearance, 0px));
   }
 
   /* The raised dock is 74px - 2vh higher than the bottom-edge dock these

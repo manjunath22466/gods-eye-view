@@ -1,5 +1,6 @@
 import { cameraOf, findCamera, findFrame } from '../../render/rendererOf.js';
 import { selectedGroundPoints } from './placed.js';
+import { createFlightReplay } from './trackReplay.js';
 import {
   entityFollowTarget,
   followedOf,
@@ -117,6 +118,27 @@ export function createTracking({
     viewer: () => flightState._viewer,
     setPrefix: 'flights',
   });
+
+  const replay = createFlightReplay({
+    onChange(started) {
+      parts.motion._resetTrackedDisplay();
+      if (started && !_trackedIsFollowed()) _followTracked();
+      if (!replay.active()) refreshReplay();
+      _refreshTrailDisplay();
+      findFrame(flightState._viewer)?.requestRender('flights: replay');
+    },
+  });
+  flightState.replay = replay;
+
+  function refreshReplay() {
+    if (!flightState._trackedIcao || flightState.timeline?.timeline) return;
+    const id = flightState._trackedIcao;
+    const info = flightState.records.data.get(id);
+    replay.update(
+      flightState._trailFixes,
+      info ? parts.queries?._contactLabel?.(id, info) || id : id,
+    );
+  }
 
   /** The camera's pose, or null without a camera to ask. */
   function _pose() {
@@ -383,6 +405,7 @@ export function createTracking({
       services.groundFloor,
       { nullAltitude, onGround, track, estimated, breakBefore },
     );
+    refreshReplay();
     _refreshTrailDisplay();
     // Live reports come every 20 s or so: an orbit flown in a minute would be
     // three of them, a triangle. The source's track is dense (a fix every few
@@ -428,14 +451,20 @@ export function createTracking({
     flightState._trailBodyCount = _trailBodyCountNow();
     drawTrailSegments(
       flightState._trail,
-      trailBodySegments(flightState._trailFixes, flightState._trailBodyCount),
+      trailBodySegments(
+        replay.fixes() ?? flightState._trailFixes,
+        flightState._trailBodyCount,
+      ),
     );
   }
 
   /** Reports at or before the time the aircraft is drawn (`_trailDisplayMs`). */
 
   function _trailBodyCountNow() {
-    return trailBodyCount(flightState._trailFixes, _trailDisplayMs());
+    return trailBodyCount(
+      replay.fixes() ?? flightState._trailFixes,
+      _trailDisplayMs(),
+    );
   }
 
   /**
@@ -474,6 +503,8 @@ export function createTracking({
    * @returns {number} Epoch ms.
    */
   function _trailDisplayMs() {
+    const replayMs = replay.time();
+    if (replayMs !== null) return replayMs;
     const placedMs = _placedTrailMs();
     return Number.isFinite(placedMs)
       ? placedMs
@@ -495,14 +526,15 @@ export function createTracking({
    * @returns {Array<{x: number, y: number, z: number}>}
    */
   function _trailHeadPositions() {
+    const fixes = replay.fixes() ?? flightState._trailFixes;
     // The head starts at the last DISPLAYED body point, the newest fix at or
     // before the delayed display time; a fix ahead of the icon would draw the
     // segment IN FRONT of the plane. During warm-up the icon predates all real
     // history, so there is no valid body point behind it.
     if (
       !flightState._trackedIcao ||
-      !flightState._trailFixes.length ||
-      _trailWarmingUp()
+      !fixes.length ||
+      (!replay.active() && _trailWarmingUp())
     )
       return [];
     const head =
@@ -513,9 +545,9 @@ export function createTracking({
     // more than 150 km away, or too long ago or too far to be one path, stays
     // detached; none while the aircraft holds at its last point.
     const last = trailHeadStartFix(
-      flightState._trailFixes,
+      fixes,
       head,
-      flightState.now(),
+      replay.time() ?? flightState.now(),
       flightState._trailBodyCount,
     );
     if (!last) return [];
@@ -526,7 +558,7 @@ export function createTracking({
       services.groundFloor,
       head,
       trailOnGroundAt(
-        flightState._trailFixes,
+        fixes,
         flightState._trailBodyCount,
         flightState.records.data.get(flightState._trackedIcao)?.onGround ===
           true,
@@ -537,7 +569,7 @@ export function createTracking({
       last.position,
       // Along the curve the icon is drawn along, to where it is now.
       trailHeadCurvePoints(
-        flightState._trailFixes,
+        fixes,
         flightState._trailBodyCount,
         _trailDisplayMs(),
       ),
@@ -586,6 +618,8 @@ export function createTracking({
           nullAltitude: fix.inventedHeight === true,
           onGround: fix.onGround,
           track: fix.track,
+          estimated: fix.estimated === true,
+          breakBefore: fix.breakBefore === true,
         },
       );
     }
@@ -604,6 +638,7 @@ export function createTracking({
       flightState._trailHeadOff =
         findFrame(flightState._viewer)?.on('preRender', _drawTrailHead) ?? null;
     }
+    refreshReplay();
     _refreshTrailDisplay();
 
     // The track read now is the trail up to its newest fix, then the live
@@ -715,6 +750,7 @@ export function createTracking({
           flightState._trailFixes,
           fixes,
         );
+        refreshReplay();
         _refreshTrailDisplay();
       },
       groundNow: () => ({
@@ -756,12 +792,14 @@ export function createTracking({
    * @returns {boolean} Whether the trail was redrawn.
    */
   function _refloorTrail() {
-    return refloorLiveTrail(
+    const refloored = refloorLiveTrail(
       flightState._trailFloor,
       flightState._trailFixes,
       services.groundFloor,
       _refreshTrailDisplay,
     );
+    if (refloored) refreshReplay();
+    return refloored;
   }
 
   /**
@@ -769,6 +807,7 @@ export function createTracking({
    */
 
   function _clearTrail() {
+    replay.clear();
     flightState._trailBackfillToken += 1;
     flightState._trailRefreshedAtMs = Infinity;
     flightState._trailFloor = null;
@@ -921,6 +960,7 @@ export function createTracking({
    */
 
   function _trackedStaleCue(icao24) {
+    if (replay.active()) return { text: t('REPLAY'), dimmed: false };
     const records = flightState.records;
     const misses = records.missingPolls.get(icao24) || 0;
     const repeated = records.fixRepeated?.has(icao24) === true;
@@ -1017,6 +1057,7 @@ export function createTracking({
     // the ICAO hex, so a callsign-less enriched contact heads its readout with
     // the tail number rather than raw hex.
     const cs = parts.queries._contactLabel(icao24, info);
+    if (replay.active()) return `${cs} · ${t('REPLAY')}`;
     const altFt = info.onGround
       ? null
       : Math.round((info.altitude || 0) * 3.28084);

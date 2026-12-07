@@ -18,6 +18,7 @@ import {
   tleEpochMs,
 } from './classes.js';
 import { CATALOG_GROUPS } from './policy.js';
+import { worldClock } from '../../time/worldClock.js';
 
 const NOW = 2026;
 const classify = (subject) => classifySatellite({ nowYear: NOW, ...subject });
@@ -419,6 +420,40 @@ test('enabling the layer shows every built ring by showOrbits, the ISS\'s too', 
   methods.enable(null);
   assert.equal(rendering.rings.get(25544), true, 'the ISS ring has no rules of its own');
   assert.equal(rendering.rings.get(90001), true, 'rings follow showOrbits');
+});
+
+test('satellites hold their first covered sample while earlier world replay advances', async (t) => {
+  const { createLifecycle } = await import('./lifecycle.js');
+  const { createState } = await import('./state.js');
+  let coverage;
+  t.mock.method(worldClock, 'register', (source) => {
+    coverage = source.coverage;
+    return () => {};
+  });
+  let now = Date.now();
+  t.mock.method(worldClock, 'wallNow', () => now);
+  t.after(() => worldClock.goLive());
+  const state = createState({ services: { overlays: {} } });
+  state._enabled = true;
+  state._catalog.set(25544, {});
+  createLifecycle({
+    state,
+    services: { focus: {}, picking: {} },
+  });
+  const start = coverage().start;
+  worldClock.seek(start - 3_600_000);
+  now += 60_000;
+  assert.equal(coverage().start, start);
+  assert.equal(state.now(), start);
+  worldClock.play({ continuous: true });
+  now += 60_000;
+  assert.equal(coverage().start, start);
+  assert.equal(state.now(), start, 'earlier world playback cannot propagate the satellites');
+  worldClock.pause();
+  worldClock.seek(start + 1000);
+  assert.equal(state.now(), start + 1000, 'satellites resume at their own time range');
+  worldClock.goLive();
+  assert.equal(coverage().start, start + 120_000);
 });
 
 test('a mission group outranks an orbit group, and an Unknown UCS purpose is no evidence', () => {

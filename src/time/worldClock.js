@@ -39,6 +39,7 @@ const MARK_TEXT = ['label', 'id', 'kind'];
  * points), so an emoji or an accented letter is never split.
  */
 export const WORLD_CLOCK_MARK_LABEL_LENGTH = 60;
+export const FLIGHT_REPLAY_ID = 'selected-flight';
 
 const graphemes =
   typeof Intl?.Segmenter === 'function'
@@ -143,6 +144,7 @@ export function createWorldClock({
   // How many times the cursor has jumped (a seek, a return to live), so a
   // layer can tell a jump from the cursor playing on.
   let jumps = 0;
+  let lastSeekSource = null;
   // The driver handle stepping the clock, or null.
   let active = null;
   let ticker = null;
@@ -254,11 +256,19 @@ export function createWorldClock({
     isLive: () => live,
     isPlaying: () => playing,
     getRate: () => rate,
+    lastSeekSource: () => lastSeekSource,
 
     /** Hold the world at `ms`; a playing clock plays on from there. */
-    seek(ms) {
+    seek(ms, { source = null } = {}) {
       if (!isWorldTime(ms)) throw new TypeError('World time must be epoch ms');
-      if (!live && cursorMs === ms && !continuous()) return;
+      if (
+        !live &&
+        cursorMs === ms &&
+        !continuous() &&
+        source === lastSeekSource
+      )
+        return;
+      lastSeekSource = source;
       live = false;
       cursorMs = ms;
       anchorMono = monotonicNow();
@@ -273,6 +283,7 @@ export function createWorldClock({
       if (live && !playing) return;
       const stepping = active;
       live = true;
+      lastSeekSource = null;
       cursorMs = null;
       playing = false;
       active = null;
@@ -389,6 +400,7 @@ export function createWorldClock({
           live = false;
           if (Number.isFinite(atMs)) {
             cursorMs = atMs;
+            lastSeekSource = null;
             jumps += 1;
           } else cursorMs ??= now();
           anchorMono = monotonicNow();
@@ -481,9 +493,11 @@ export function createWorldClock({
      * time order, each `{time, label?, id?, kind?}` (frozen): a mark several
      * sources give alike is there once, and a bare time is dropped where a
      * mark with more to say shares it.
-     * @returns {{start: number, end: number, marks: number[], markDetails: WorldClockMark[]} | null}
+     * Request `includeSources` for the individual source ranges as well.
+     * @returns {{start: number, end: number, marks: number[], markDetails: WorldClockMark[], sourceSpans?: Array<{id: string, start: number, end: number}>} | null}
      */
-    coverage() {
+    coverage({ includeSources = false } = {}) {
+      const sourceSpans = includeSources ? [] : null;
       let start = Infinity;
       let end = -Infinity;
       const details = new Map();
@@ -492,6 +506,15 @@ export function createWorldClock({
         if (!span) continue;
         start = Math.min(start, span.start);
         end = Math.max(end, span.end);
+        if (sourceSpans)
+          for (const range of span.spans ?? [span])
+            sourceSpans.push({
+              id: source.id,
+              start: range.start,
+              end: range.end,
+              ...(span.label ? { label: span.label } : {}),
+              ...(span.replaying ? { replaying: true } : {}),
+            });
         for (const input of span.marks ?? []) {
           const mark = readMark(input);
           if (!mark) continue;
@@ -515,7 +538,13 @@ export function createWorldClock({
         .sort(byMark)
         .map(shownMark);
       const marks = [...new Set(markDetails.map((mark) => mark.time))];
-      return { start, end, marks, markDetails };
+      return {
+        start,
+        end,
+        marks,
+        markDetails,
+        ...(sourceSpans && { sourceSpans }),
+      };
     },
 
     getState,

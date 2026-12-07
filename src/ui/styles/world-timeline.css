@@ -1,14 +1,28 @@
 /* ── World timeline ─────────────────────────── */
+@property --timeline-progress {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
 /* Shown while a layer with time to show is on, centred along the bottom of
    the screen; the command dock and what sits above it rise by its height. */
 :root {
   --world-timeline-lift: 0px;
+  --world-timeline-floor: 74px;
 }
 
-/* The bar and the time's bubble over its handle. `.has-world-timeline` is a
+/* The bar and its controls. `.has-world-timeline` is a
    page-root class (src/ui/rail/rootClass.js). */
 body:is(.has-world-timeline *, #world-timeline) {
-  --world-timeline-lift: 66px;
+  --world-timeline-lift: 120px;
+}
+
+body:is(.has-world-timeline-collapsed *, #world-timeline[data-density='0']) {
+  --world-timeline-lift: 78px;
+}
+
+body:is(.has-world-timeline-expanded *, #world-timeline[data-density='2']) {
+  --world-timeline-lift: 144px;
 }
 
 /* Clean view, recording and the cockpit put the dock away; the bar goes too. */
@@ -24,100 +38,182 @@ body.cockpit-mode #world-timeline {
   display: none;
 }
 
+/* The desktop HUD clears the actual floor and height of the wide ruler. */
+body:not(.cockpit-mode):where(.has-world-timeline *):where(
+    :not(.mobile-shell, .ui-clean-view, .recording-mode)
+  ) {
+  --world-timeline-clearance: calc(
+    var(--world-timeline-footer-floor, var(--world-timeline-floor)) +
+      var(--world-timeline-lift)
+  );
+}
+
 /* Time runs left to right in every language, so the handle, the fill, the
    ticks and the bubble agree under a right-to-left page too. */
 #world-timeline {
   direction: ltr;
   position: fixed;
-  /* The dock's floor (command-dock.css); the dock rises above the bar. */
-  bottom: 74px;
+  bottom: var(--world-timeline-footer-floor, var(--world-timeline-floor));
   left: 50%;
   z-index: 146;
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 6px;
   width: min(820px, calc(100vw - 24px));
-  height: 42px;
-  box-sizing: border-box;
-  padding: 4px 6px;
-  border: 1px solid var(--glass-border);
-  border-radius: 10px;
-  background: var(--glass-bg);
-  backdrop-filter: var(--glass-backdrop);
-  -webkit-backdrop-filter: var(--glass-backdrop);
-  box-shadow: var(--glass-elevation);
+  height: 108px;
+  --timeline-surface: rgb(16 22 28 / 96%);
+  --timeline-future-color: #a3a3a3;
+  pointer-events: none;
   transform: translateX(-50%);
+  -webkit-user-select: none;
+  user-select: none;
 }
 
-#world-timeline .world-timeline-play,
-#world-timeline .world-timeline-live {
-  display: inline-flex;
+#world-timeline .world-timeline-toolbar {
+  --timeline-control-height: 32px;
+  --timeline-controls-padding: 2px;
+  display: flex;
+  align-self: center;
   align-items: center;
   justify-content: center;
-  min-width: 32px;
-  height: 32px;
-  padding: 0 8px;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--timeline-controls-padding) 4px;
+  border: 1px solid rgb(54 220 255 / 38%);
+  border-radius: 0.42rem;
+  background: linear-gradient(145deg, rgb(10 27 37 / 92%), rgb(7 13 22 / 90%));
+  box-shadow:
+    inset 0 1px rgb(214 239 255 / 8%),
+    var(--glass-elevation);
+  pointer-events: auto;
+}
+
+#world-timeline .world-timeline-transport,
+#world-timeline .world-timeline-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#world-timeline .world-timeline-actions {
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--glass-border);
+}
+
+#world-timeline .world-timeline-play {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--timeline-control-height);
+  height: var(--timeline-control-height);
+  padding: 0;
   border: 1px solid rgba(123, 189, 211, 0.28);
-  border-radius: 8px;
+  border-radius: 4px;
   background: rgba(0, 212, 255, 0.08);
   color: var(--text-primary);
   font: inherit;
   cursor: pointer;
 }
 
-#world-timeline .world-timeline-play:hover,
-#world-timeline .world-timeline-live:hover {
+#world-timeline .world-timeline-play:focus-visible {
+  outline-offset: -2px;
+}
+
+#world-timeline .world-timeline-play:hover {
   background: rgba(0, 212, 255, 0.18);
 }
 
-#world-timeline .world-timeline-live.is-live {
-  border-color: rgba(0, 212, 255, 0.6);
-  background: rgba(0, 212, 255, 0.2);
-  color: var(--accent);
-  cursor: default;
-}
-
-#world-timeline .world-timeline-live {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 #world-timeline .world-timeline-speed {
-  flex: none;
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--glass-border);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 18%);
 }
 
-/* The time rides over the handle. It slides across itself as the handle
-   crosses the track (its start at the handle at the track's start, its end at
-   the end), so however wide its date it stays within the track. */
-#world-timeline .world-timeline-time {
-  --inset: 0px;
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: calc(var(--inset) + (100% - var(--inset)) * var(--at));
-  padding: 2px 8px;
-  border: 1px solid rgba(0, 212, 255, 0.4);
-  border-radius: 6px;
-  background: var(--glass-bg);
+#world-timeline .world-timeline-speed button,
+#world-timeline .world-timeline-jump,
+#world-timeline .world-timeline-density {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  min-height: calc(var(--timeline-control-height) - 2px);
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
   color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 11px;
+}
+
+#world-timeline .world-timeline-speed button:disabled {
+  opacity: 0.4;
+}
+
+#world-timeline .world-timeline-jump[aria-pressed='true'] {
+  background: rgb(0 212 255 / 12%);
+  color: var(--accent);
+}
+
+#world-timeline
+  :is(
+    .world-timeline-speed button,
+    .world-timeline-jump,
+    .world-timeline-layer-trigger,
+    .world-timeline-density
+  ):hover:not(:disabled) {
+  background: rgb(143 197 222 / 16%);
+  color: #e1f5ff;
+}
+
+#world-timeline .world-timeline-speed output {
+  display: grid;
+  place-items: center;
+  min-width: 6.5ch;
+  padding-inline: 4px;
+  border-inline: 1px solid var(--glass-border);
+}
+
+#world-timeline .world-timeline-speed output,
+#world-timeline .world-timeline-time {
+  font: 11px var(--font-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  transform: translateX(calc(var(--at) * -100%));
-  pointer-events: none;
+}
+
+#world-timeline .world-timeline-time {
+  padding: 3px 9px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--timeline-surface);
+  color: var(--text-primary);
 }
 
 /* Playing, held while a layer loads the time's data: a spinner by the time. */
 #world-timeline .world-timeline-time.is-waiting {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+}
+
+#world-timeline .world-timeline-time-parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  min-width: 0;
+  text-align: center;
+}
+
+#world-timeline .world-timeline-time-parts > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #world-timeline .world-timeline-spinner {
   width: 10px;
   height: 10px;
+  margin-inline-end: 6px;
   border: 2px solid rgba(255, 255, 255, 0.2);
   border-top-color: var(--accent);
   border-radius: 50%;
@@ -137,221 +233,681 @@ body.cockpit-mode #world-timeline {
   }
 }
 
-/* The track: ticks for each launch or strong earthquake, the elapsed fill, and a native
-   range input on top for dragging and the keyboard. */
+/* The detailed track pans. Its glass playhead is a position indicator. */
 #world-timeline .world-timeline-track {
-  position: relative;
-  /* Two fingers pinch the track, not the page. */
-  touch-action: none;
-  flex: 1 1 auto;
-  cursor: pointer;
-  min-width: 80px;
-  height: 24px;
-}
-
-/* Zoomed, the track's ends fade, as it goes on past them. */
-#world-timeline .world-timeline-track.is-zoomed::before {
-  background: linear-gradient(
+  --track-height: 62px;
+  --icon-line: 8px;
+  --ruler-top: 2px;
+  --ruler-bottom: 15px;
+  --ruler-center: calc(50% + (var(--ruler-top) - var(--ruler-bottom)) / 2);
+  --ruler-edge-fade: min(112px, 12%);
+  --ruler-edge-mask: linear-gradient(
     90deg,
     transparent,
-    rgba(123, 189, 211, 0.22) 12px,
-    rgba(123, 189, 211, 0.22) calc(100% - 12px),
+    black var(--ruler-edge-fade),
+    black calc(100% - var(--ruler-edge-fade)),
     transparent
   );
+  position: relative;
+  flex: 0 0 auto;
+  height: var(--track-height);
+  border-radius: 9px;
+  background: #0d151c;
+  box-shadow:
+    inset 0 0 0 1px var(--glass-border),
+    var(--glass-elevation);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
 }
 
-#world-timeline .world-timeline-track::before {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  left: 0;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(123, 189, 211, 0.22);
-  content: '';
-  transform: translateY(-50%);
+#world-timeline[data-density='0'] {
+  height: 66px;
+}
+#world-timeline[data-density='2'] {
+  height: 132px;
+}
+#world-timeline[data-density='2'] .world-timeline-track {
+  --track-height: 86px;
+}
+#world-timeline[data-density='0'] .world-timeline-track {
+  --track-height: 20px;
+  --icon-line: 2px;
+  --collapsed-rail-top: 9px;
 }
 
-#world-timeline .world-timeline-fill {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--accent);
-  opacity: 0.7;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
-#world-timeline .world-timeline-tick {
-  position: absolute;
-  top: 50%;
-  width: 2px;
-  height: 12px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: rgba(0, 212, 255, 0.75);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
-/* A tick's label, shown over the time's bubble while the pointer is on the
-   tick (or the handle rests on its mark). It slides across itself as the
-   bubble does, so it stays within the track, and is never wider than the
-   track: a long label ends in an ellipsis. */
-#world-timeline .world-timeline-mark-label {
-  position: absolute;
-  box-sizing: border-box;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  bottom: calc(100% + 30px);
-  left: calc(100% * var(--at));
-  z-index: 1;
-  padding: 2px 8px;
-  border: 1px solid rgba(0, 212, 255, 0.4);
-  border-radius: 6px;
-  background: var(--glass-bg);
-  color: var(--text-primary);
-  font-size: 11px;
-  line-height: 1.4;
-  white-space: pre;
-  transform: translateX(calc(var(--at) * -100%));
-  pointer-events: none;
-}
-
-/* Zoomed, the track drags along. */
-#world-timeline .world-timeline-track.is-zoomed {
+#world-timeline:not([data-density='0']) .world-timeline-track {
   cursor: grab;
 }
-
-#world-timeline .world-timeline-track.is-zoomed:active {
+#world-timeline:not([data-density='0']) .world-timeline-track:active {
   cursor: grabbing;
 }
 
-/* Only the handle takes the pointer as a slider; the track around it takes
-   taps, drags and pinches itself. */
+#world-timeline .world-timeline-icon-line {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#world-timeline .world-timeline-icon-line::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 var(--icon-line);
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #9aabb78f 13%,
+    #9aabb78f 87%,
+    transparent
+  );
+}
+#world-timeline .world-timeline-icon-line > .material-symbols-outlined {
+  position: absolute;
+  z-index: 3;
+  bottom: var(--icon-line);
+  transform: translate(-50%, 50%);
+  padding-inline: 3px;
+  background: #0d151c;
+  color: var(--timeline-layer-color);
+}
+#world-timeline[data-density='0'] .world-timeline-icon-line::before {
+  display: none;
+}
+#world-timeline .world-timeline-icon-line > [data-future] {
+  color: var(--timeline-future-color);
+}
+#world-timeline[data-density='0']
+  .world-timeline-icon-line
+  > .material-symbols-outlined {
+  font-size: 10px;
+}
+
+#world-timeline .world-timeline-flight-range {
+  position: absolute;
+  z-index: 2;
+  top: var(--collapsed-rail-top);
+  min-width: 2px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: #54d7f4;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+#world-timeline .world-timeline-grid,
+#world-timeline .world-timeline-fill {
+  position: absolute;
+  inset: var(--ruler-top) 0 var(--ruler-bottom);
+  pointer-events: none;
+}
+
+#world-timeline .world-timeline-grid {
+  background: linear-gradient(90deg, #b1c4cf80 1px, transparent 1px)
+    var(--coverage-major-offset) 0 / calc(5 * var(--coverage-column-width)) 100%
+    repeat-x;
+  mask-image: var(--ruler-edge-mask);
+}
+#world-timeline .world-timeline-grid::before {
+  content: '';
+  position: absolute;
+  inset: 5px 0 0;
+  background: linear-gradient(90deg, #bac9d465 1px, transparent 1px)
+    var(--coverage-column-offset) 0 / var(--coverage-column-width) 100% repeat-x;
+  mask-image: linear-gradient(
+    black 0 5px,
+    #0005 5px calc(100% - 5px),
+    black calc(100% - 5px)
+  );
+}
+
+#world-timeline .world-timeline-fill {
+  background: linear-gradient(90deg, #3d718500, #3d718550 14%, #3d718550);
+  clip-path: inset(0 calc(100% - var(--timeline-progress)) 0 0);
+}
+#world-timeline[data-density='0'] .world-timeline-track::before,
+#world-timeline[data-density='0'] .world-timeline-fill {
+  position: absolute;
+  inset: var(--collapsed-rail-top) 0 auto;
+  height: 4px;
+  border-radius: 4px;
+}
+#world-timeline[data-density='0'] .world-timeline-track::before {
+  content: '';
+  background: linear-gradient(
+    90deg,
+    #405562 var(--coverage-live-edge),
+    #575757 var(--coverage-live-edge)
+  );
+}
+#world-timeline[data-density='0'] .world-timeline-fill {
+  background: linear-gradient(
+    90deg,
+    #abd6e4 var(--coverage-live-edge),
+    var(--timeline-future-color) var(--coverage-live-edge)
+  );
+}
+
+#world-timeline .world-timeline-playhead {
+  position: absolute;
+  z-index: 2;
+  top: 1px;
+  bottom: calc(var(--ruler-bottom) - 2px);
+  left: var(--timeline-progress);
+  width: 14px;
+  box-sizing: border-box;
+  transform: translateX(-50%);
+  border: 1px solid #b8d9e490;
+  border-radius: 999px;
+  background:
+    linear-gradient(#e6f9ff85, #b5daea43) center / 1px calc(100% - 10px)
+      no-repeat,
+    radial-gradient(ellipse at 32% 0, #d6f1fc73, transparent 52%),
+    linear-gradient(90deg, #c4e6f351, #7ca5b62b 52%, #29465730);
+  box-shadow:
+    inset 1px 0 1px #dcf5ff49,
+    inset -1px -1px 2px #0b172255,
+    0 1px 4px #05080cb0;
+  pointer-events: none;
+}
+#world-timeline[data-density='0'] .world-timeline-playhead:hover,
+#world-timeline .world-timeline-track:focus-within .world-timeline-playhead {
+  border-color: #d0f4ffce;
+}
+#world-timeline[data-density='0'] .world-timeline-playhead {
+  top: calc(var(--collapsed-rail-top) - 6px);
+  bottom: auto;
+  width: 16px;
+  height: 16px;
+  border-color: #b4e4f4;
+  background: radial-gradient(circle at 35% 30%, #c2ecf4, #5e9bab 68%, #386272);
+  box-shadow:
+    0 0 0 2px rgb(13 21 28 / 90%),
+    0 1px 6px #71b4c883;
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+#world-timeline[data-density='0'] .world-timeline-playhead::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+
 #world-timeline .world-timeline-scrub {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   margin: 0;
-  background: transparent;
-  appearance: none;
-  pointer-events: none;
-}
-
-#world-timeline .world-timeline-scrub::-webkit-slider-thumb {
-  cursor: ew-resize;
-  pointer-events: auto;
-}
-
-#world-timeline .world-timeline-scrub::-moz-range-thumb {
-  cursor: ew-resize;
-  pointer-events: auto;
-}
-
-/* The time dragged off the track: the handle waits at its edge, unseen. */
-#world-timeline .world-timeline-scrub.is-off-view::-webkit-slider-thumb {
   opacity: 0;
   pointer-events: none;
 }
-
-#world-timeline .world-timeline-scrub.is-off-view::-moz-range-thumb {
-  opacity: 0;
-  pointer-events: none;
-}
-
-#world-timeline .world-timeline-scrub::-webkit-slider-runnable-track {
-  height: 100%;
-  background: transparent;
-}
-
-#world-timeline .world-timeline-scrub::-moz-range-track {
-  background: transparent;
-}
-
-#world-timeline .world-timeline-scrub::-webkit-slider-thumb {
-  width: 14px;
-  height: 14px;
-  margin-top: 5px;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
-  background: #031018;
-  box-shadow: 0 0 8px rgba(0, 212, 255, 0.6);
-  appearance: none;
-}
-
-#world-timeline .world-timeline-scrub::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
-  background: #031018;
-}
-
-/* A finger needs a bigger handle. */
-@media (pointer: coarse) {
-  #world-timeline .world-timeline-scrub::-webkit-slider-thumb {
-    width: 22px;
-    height: 22px;
-    margin-top: 1px;
-  }
-
-  #world-timeline .world-timeline-scrub::-moz-range-thumb {
-    width: 20px;
-    height: 20px;
-  }
-}
-
-#world-timeline .world-timeline-scrub:focus-visible {
-  outline: 1px solid var(--accent);
+#world-timeline .world-timeline-track:has(.world-timeline-scrub:focus-visible) {
+  outline: 1px solid #aad7e6;
   outline-offset: 2px;
 }
 
-@media (max-width: 1199px) {
+#world-timeline
+  :is(
+    .world-timeline-tick,
+    .world-timeline-event-title,
+    .world-timeline-event-tooltip
+  ) {
+  --event-color: #b1d5e6;
+  --event-shape: circle(43%);
+}
+#world-timeline [data-kind='warning'] {
+  --event-color: #e6bd7d;
+  --event-shape: polygon(50% 8%, 97% 88%, 3% 88%);
+}
+#world-timeline [data-kind='incident'] {
+  --event-color: #f0a58c;
+  --event-shape: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+#world-timeline [data-future] {
+  --event-color: var(--timeline-future-color);
+}
+#world-timeline .world-timeline-markers {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  mask-image: var(--ruler-edge-mask);
+}
+#world-timeline .world-timeline-tick {
+  position: absolute;
+  top: var(--ruler-center);
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+#world-timeline .world-timeline-tick::after,
+#world-timeline .world-timeline-event-title::before {
+  content: '';
+  background: var(--event-color);
+  clip-path: var(--event-shape);
+}
+#world-timeline .world-timeline-tick::after {
+  position: absolute;
+  inset: 5px;
+}
+#world-timeline .world-timeline-tick[data-inspected] {
+  border: 1px solid color-mix(in srgb, var(--event-color) 60%, transparent);
+  border-radius: 50%;
+  background: #0d151cc9;
+}
+#world-timeline[data-density='0'] .world-timeline-tick {
+  top: 4px;
+  width: 12px;
+  height: 12px;
+}
+#world-timeline[data-density='0'] .world-timeline-tick::after {
+  inset: 3px;
+}
+
+#world-timeline .world-timeline-event-tooltip {
+  --tooltip-edge: min(104px, 50%);
+  position: absolute;
+  z-index: 4;
+  top: calc(var(--ruler-center) + 10px);
+  left: clamp(
+    var(--tooltip-edge),
+    var(--event-x),
+    calc(100% - var(--tooltip-edge))
+  );
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  max-width: min(200px, calc(100% - 8px));
+  padding: 2px 7px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--event-color) 45%, transparent);
+  border-radius: 5px;
+  background: #111c25;
+  color: var(--event-color);
+  font-size: 11px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#world-timeline[data-density='0'] .world-timeline-event-tooltip {
+  top: 13px;
+}
+
+/* Float the layer tray and collapsed timestamp over the search dock. */
+#world-timeline:has(#world-timeline-layer-tray),
+#world-timeline[data-density='0']:has(
+    .world-timeline-track.is-knob-active,
+    .world-timeline-scrub:focus-visible
+  ) {
+  z-index: 151;
+}
+
+@media (min-width: 721px) {
   #world-timeline {
-    bottom: 2vh;
+    width: min(1440px, calc(100vw - 3rem));
+  }
+}
+
+@media (min-width: 721px) and (pointer: fine) {
+  #world-timeline .world-timeline-toolbar {
+    --timeline-control-height: 28px;
+    --timeline-controls-padding: 1px;
+  }
+}
+
+@media (min-width: 1200px) {
+  body:where(.has-world-timeline *):not(.mobile-shell) {
+    --world-timeline-footer-floor: 3px;
+  }
+
+  /* Leave space beside the centered controls for attribution in either direction. */
+  body:not(.cockpit-mode):where(.has-world-timeline *):where(
+      :not(.mobile-shell, .ui-clean-view, .recording-mode)
+    )
+    :is(#gev-credits, #cesium-credits .cesium-widget-credits) {
+    max-width: calc(50vw - 17.5rem) !important;
+  }
+}
+
+@media (max-width: 1199px) {
+  :root {
+    --world-timeline-floor: 2vh;
   }
 }
 
 @media (max-width: 720px) {
-  #world-timeline {
-    bottom: 8px;
+  :root {
+    --world-timeline-floor: 8px;
   }
 }
 
-/* On phones the bar sits just above the tab bar, under the voice dock, with
-   the track and the speed on a row of their own beneath play and live. */
-body.mobile-shell:is(.has-world-timeline *, #world-timeline) {
-  --world-timeline-lift: 80px;
-}
-
+/* On phones the bar sits just above the tab bar. */
 body.mobile-shell #world-timeline {
   bottom: calc(var(--mobile-tab-space) + 6px);
-  flex-wrap: wrap;
-  row-gap: 4px;
-  height: auto;
 }
 
-/* The bubble rises into the first row, clear of play on its left. */
-body.mobile-shell #world-timeline .world-timeline-time {
-  --inset: 48px;
+@media (max-width: 380px) {
+  #world-timeline .world-timeline-transport,
+  #world-timeline .world-timeline-actions {
+    gap: 2px;
+  }
+
+  #world-timeline .world-timeline-speed button,
+  #world-timeline .world-timeline-jump,
+  #world-timeline .world-timeline-density {
+    min-width: 22px;
+  }
 }
 
-/* The speed sits on the track's row, a full-size target beside it. */
-body.mobile-shell #world-timeline .world-timeline-track {
-  order: 1;
-  flex: 1 1 calc(100% - 96px);
+#world-timeline .world-timeline-readout {
+  position: absolute;
+  z-index: 2;
+  top: -9px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  transform: translateX(-50%);
+  pointer-events: auto;
 }
 
-body.mobile-shell #world-timeline .world-timeline-live {
-  margin-inline-start: auto;
+#world-timeline[data-density='0'] .world-timeline-readout {
+  --readout-inset: min(7rem, 50%);
+  top: auto;
+  bottom: calc(100% + 6px);
+  left: clamp(
+    var(--readout-inset),
+    var(--timeline-progress),
+    calc(100% - var(--readout-inset))
+  );
+  width: min(14rem, 100%);
+  justify-content: center;
+  visibility: hidden;
+  pointer-events: none;
 }
 
-body.mobile-shell #world-timeline .world-timeline-speed {
-  order: 2;
-  height: 32px;
+#world-timeline[data-density='0']
+  .world-timeline-track:is(
+    .is-knob-active,
+    :has(.world-timeline-scrub:focus-visible)
+  )
+  .world-timeline-readout {
+  visibility: visible;
+}
+
+#world-timeline[data-density='0'] .world-timeline-readout::after {
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  width: 8px;
+  height: 5px;
+  transform: translateX(-50%);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background: var(--timeline-surface);
+}
+
+#world-timeline[data-density='0'] .world-timeline-time {
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 6px;
+  text-overflow: ellipsis;
+}
+
+#world-timeline .world-timeline-event-title {
+  position: absolute;
+  z-index: 3;
+  bottom: 0;
+  left: 50%;
+  transform: translate(-50%, 50%);
+  box-sizing: border-box;
+  max-width: min(32ch, calc(100% - 16px));
+  padding: 2px 10px 2px 24px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--event-color) 54%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--event-color) 16%, #0d151c);
+  color: var(--event-color);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#world-timeline .world-timeline-event-title::before {
+  position: absolute;
+  top: 50%;
+  left: 9px;
+  width: 8px;
+  height: 8px;
+  transform: translateY(-50%);
+}
+
+#world-timeline[data-density='0'] .world-timeline-event-title {
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+}
+
+#world-timeline[data-density='0']
+  .world-timeline-track:is(
+    .is-knob-active,
+    :has(.world-timeline-scrub:focus-visible)
+  )
+  .world-timeline-event-title {
+  visibility: hidden;
+}
+
+#world-timeline[data-density='1'] .world-timeline-time {
+  line-height: 14px;
+}
+
+#world-timeline .world-timeline-layers {
+  position: relative;
+}
+
+#world-timeline .world-timeline-layer-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 27px;
+  min-height: calc(var(--timeline-control-height) - 2px);
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-primary);
+}
+
+#world-timeline .world-timeline-layer-count {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  min-width: 12px;
+  padding: 1px 2px;
+  border-radius: 8px;
+  background: #2f4c57;
+  color: #e3f4f9;
+  font: 9px var(--font-mono);
+  text-align: center;
+}
+
+#world-timeline-layer-tray {
+  position: absolute;
+  z-index: 4;
+  right: -24px;
+  bottom: calc(100% + 10px);
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--glass-border);
+  border-radius: 7px;
+  background: var(--timeline-surface);
+  box-shadow: var(--glass-elevation);
+  animation: world-timeline-tray-rise 140ms ease-out;
+}
+
+#world-timeline-layer-tray button {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: color-mix(
+    in srgb,
+    var(--timeline-layer-color) 58%,
+    var(--timeline-surface)
+  );
+}
+
+#world-timeline-layer-tray button[aria-pressed='true'] {
+  background: color-mix(
+    in srgb,
+    var(--timeline-layer-color) 21%,
+    var(--timeline-surface)
+  );
+  color: var(--timeline-layer-color);
+}
+
+#world-timeline .world-timeline-layer-trigger[aria-expanded='true'] {
+  background: #294752;
+  color: #d3edf5;
+}
+
+#world-timeline-layer-tray button:disabled {
+  opacity: 0.5;
+}
+
+@keyframes world-timeline-tray-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+#world-timeline .world-timeline-coverage {
+  position: absolute;
+  inset: var(--ruler-center) 0 auto;
+  height: var(--coverage-band-height);
+  transform: translateY(-50%);
+  pointer-events: none;
+  mask-image: var(--ruler-edge-mask);
+}
+
+#world-timeline .world-timeline-cells {
+  position: absolute;
+  inset: var(--coverage-top) 0 var(--coverage-bottom);
+  --coverage-sweep-row-height: var(--coverage-row-pitch);
+  clip-path: inset(
+    0 calc(100% - var(--coverage-start) - var(--coverage-width)) 0
+      var(--coverage-aligned-start, var(--coverage-start))
+  );
+  /* Six cells between ticks, with a gutter centered on each tick. */
+  mask-image:
+    linear-gradient(
+      90deg,
+      transparent 0 12.5%,
+      black 12.5% 87.5%,
+      transparent 87.5%
+    ),
+    repeating-linear-gradient(
+      90deg,
+      black 0 calc(12.5% - 1px),
+      transparent calc(12.5% - 1px) 12.5%
+    ),
+    repeating-linear-gradient(
+      black 0 calc(var(--coverage-row-pitch) - 1.5px),
+      transparent calc(var(--coverage-row-pitch) - 1.5px)
+        var(--coverage-row-pitch)
+    );
+  mask-size:
+    var(--coverage-column-width) 100%,
+    var(--coverage-column-width) 100%,
+    auto;
+  mask-position:
+    var(--coverage-column-offset) 0,
+    var(--coverage-column-offset) 0,
+    0 0;
+  mask-composite: intersect;
+}
+
+#world-timeline .world-timeline-cells::before,
+#world-timeline .world-timeline-cells::after {
+  --cell-played-color: color-mix(in srgb, var(--cell-color) 84%, transparent);
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--cell-color) 72%, transparent),
+        var(--cell-color)
+      )
+      var(--coverage-sweep-left, 0px) var(--coverage-complete-height, 0px) /
+      var(--coverage-current-width, 0px) var(--coverage-sweep-row-height)
+      no-repeat,
+    linear-gradient(var(--cell-played-color), var(--cell-played-color))
+      var(--coverage-sweep-left, 0px) 0 / var(--coverage-sweep-width, 0px)
+      var(--coverage-complete-height, 0px) no-repeat,
+    linear-gradient(
+      90deg,
+      var(--cell-played-color)
+        var(--coverage-played-edge, var(--timeline-progress)),
+      color-mix(in srgb, var(--cell-color) 45%, transparent)
+        var(--coverage-played-edge, var(--timeline-progress))
+    );
+}
+
+#world-timeline .world-timeline-cells::before {
+  --cell-color: var(--timeline-layer-color, #a0becf);
+  clip-path: inset(0 calc(100% - var(--coverage-live-edge)) 0 0);
+}
+
+#world-timeline .world-timeline-cells::after {
+  --cell-color: var(--timeline-future-color);
+  clip-path: inset(0 0 0 var(--coverage-live-edge));
+}
+
+@media (max-width: 380px) {
+  #world-timeline .world-timeline-toolbar {
+    gap: 3px;
+  }
+
+  #world-timeline .world-timeline-speed output {
+    min-width: 5ch;
+    padding-inline: 2px;
+  }
+
+  #world-timeline .world-timeline-time {
+    padding-inline: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #world-timeline .world-timeline-cells {
+    --coverage-played-edge: var(--timeline-progress);
+    --coverage-sweep-width: 0px;
+    --coverage-sweep-row-height: 0px;
+  }
+
+  #world-timeline-layer-tray {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #world-timeline,
+  #world-timeline .world-timeline-track {
+    transition: height 160ms cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+
+  #world-timeline[data-density='0'] .world-timeline-track.is-playing {
+    transition:
+      height 160ms cubic-bezier(0.2, 0.75, 0.25, 1),
+      --timeline-progress 220ms linear;
+  }
 }

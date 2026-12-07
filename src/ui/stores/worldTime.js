@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { onScopeDispose, shallowRef } from 'vue';
-import { worldClock } from '../../time/worldClock.js';
+import { FLIGHT_REPLAY_ID, worldClock } from '../../time/worldClock.js';
 
 /** How often a shown timeline moves its readout and its end on with now. */
 const LIVE_TICK_MS = 1000;
@@ -14,9 +14,15 @@ const LIVE_EDGE_MS = 5000;
  */
 const LIVE_EDGE_MAX_MS = 2 * 60_000;
 /** The speeds play offers, in world ms per real ms. */
-const WORLD_TIME_SPEEDS = Object.freeze({
+export const WORLD_TIME_SPEEDS = Object.freeze({
   real: 1,
+  tenSeconds: 10,
+  thirtySeconds: 30,
   minute: 60,
+  twoMinutes: 120,
+  fiveMinutes: 300,
+  tenMinutes: 600,
+  thirtyMinutes: 1_800,
   hour: 3_600,
   day: 86_400,
   week: 604_800,
@@ -35,26 +41,53 @@ const WORLD_TIME_SPEEDS = Object.freeze({
  */
 export const useWorldTimeStore = defineStore('gev-world-time', () => {
   // The time the layers cover, reaching to now.
-  const reach = () => {
-    const coverage = worldClock.coverage();
+  const reach = (focusFlight = true) => {
+    const coverage = worldClock.coverage({ includeSources: true });
     if (!coverage) return null;
     const now = worldClock.wallNow();
+    const flight = coverage.sourceSpans.filter(
+      ({ id }) => id === FLIGHT_REPLAY_ID,
+    );
+    const replayingFlight =
+      flight[0]?.replaying && worldClock.lastSeekSource() === FLIGHT_REPLAY_ID;
+    if (
+      focusFlight &&
+      flight.length &&
+      (worldClock.isLive() || replayingFlight)
+    ) {
+      const start = flight[0].start;
+      const end = flight.at(-1).end;
+      const inTrack = (time) => time >= start && time <= end;
+      return {
+        start,
+        end: Math.max(end, now),
+        liveEdge: now,
+        marks: coverage.marks.filter(inTrack),
+        markDetails: coverage.markDetails.filter(({ time }) => inTrack(time)),
+        sourceSpans: coverage.sourceSpans,
+        flightEnd: end,
+        flightLabel: flight[0].label,
+      };
+    }
     return {
       start: Math.min(coverage.start, now),
       end: Math.max(coverage.end, now),
+      liveEdge: now,
       marks: coverage.marks,
       markDetails: coverage.markDetails,
+      sourceSpans: coverage.sourceSpans,
+      ...(flight[0]?.label ? { flightLabel: flight[0].label } : {}),
     };
   };
-  const spanOf = (state) => {
-    if (!state.supported) return null;
-    const covered = reach();
+  const spanOf = (state, covered) => {
     if (!covered) return null;
     return Object.freeze({
-      start: Math.min(covered.start, state.timeMs),
+      ...covered,
+      start:
+        covered.flightEnd === undefined
+          ? Math.min(covered.start, state.timeMs)
+          : covered.start,
       end: Math.max(covered.end, state.timeMs),
-      marks: covered.marks,
-      markDetails: covered.markDetails,
     });
   };
   const nearNow = (ms, length) =>
@@ -66,34 +99,41 @@ export const useWorldTimeStore = defineStore('gev-world-time', () => {
   // Play stops at the end of the track: at now it goes live, past now (a
   // satellite's future) it holds there.
   let stopping = false;
-  const stopAtEnd = (state) => {
+  const stopAtEnd = (state, covered) => {
     if (stopping || !state.playing || state.live || !state.supported)
       return false;
-    const covered = reach();
-    if (!covered || state.timeMs < covered.end) return false;
+    const end = covered?.flightEnd ?? covered?.end;
+    if (end === undefined || state.timeMs < end) return false;
     stopping = true;
     try {
-      if (endsAtNow(covered)) worldClock.goLive();
+      if (covered.flightEnd === undefined && endsAtNow(covered))
+        worldClock.goLive();
       else {
         // Back to the end first, so nothing hears the overshoot as paused.
-        worldClock.seek(covered.end);
+        const source =
+          covered.flightEnd === undefined ? null : FLIGHT_REPLAY_ID;
+        worldClock.seek(end, { source });
         worldClock.pause();
-        worldClock.seek(covered.end);
+        worldClock.seek(end, { source });
       }
     } finally {
       stopping = false;
     }
     return true;
   };
-  const read = (state = worldClock.getState()) =>
+  const read = (
+    state = worldClock.getState(),
+    covered = state.supported ? reach() : null,
+  ) =>
     Object.freeze({
       live: state.live,
       playing: state.playing,
       stepping: state.stepping,
       buffering: state.buffering,
+      jumps: state.jumps,
       timeMs: state.timeMs,
       supported: state.supported,
-      span: spanOf(state),
+      span: spanOf(state, covered),
     });
   const time = shallowRef(read());
   // The speed shown follows the world clock's rate, whoever set it: a rate
@@ -126,8 +166,9 @@ export const useWorldTimeStore = defineStore('gev-world-time', () => {
   const unsubscribe = worldClock.subscribe((state) => {
     if (speed.value !== speedFor(state.rate))
       speed.value = speedFor(state.rate);
-    if (stopAtEnd(state)) return;
-    time.value = read(state);
+    const covered = state.supported ? reach() : null;
+    if (stopAtEnd(state, covered)) return;
+    time.value = read(state, covered);
     syncTicker();
   });
   syncTicker();
@@ -139,20 +180,30 @@ export const useWorldTimeStore = defineStore('gev-world-time', () => {
 
   return {
     time,
+    /** Bounds for a world seek, including coverage outside the focused flight. */
+    worldSpan() {
+      const state = worldClock.getState();
+      return state.supported ? spanOf(state, reach(false)) : null;
+    },
     /**
      * Play runs the track at the world clock's rate (the speed chosen, which
-     * sets it), from where the clock is, or from the start when it is paused
-     * at the track's end, as a video plays again from the top. At live it
-     * does nothing: the clock is already at now, running with the world. It
+     * sets it) from where the clock is. At Live the clock is already running.
+     * The timeline can opt out of restarting at the end of coverage. Playback
      * runs the clock itself: weather follows the time frame by frame like
      * every other layer the track covers.
      */
-    togglePlay() {
-      const { playing, live, timeMs, span } = time.value;
+    togglePlay({ restartAtEnd = true } = {}) {
+      const { playing, live, timeMs } = time.value;
       if (playing) return worldClock.pause();
       if (live) return;
       const covered = reach();
-      if (span && covered && timeMs >= covered.end) worldClock.seek(span.start);
+      if (!covered) return;
+      if (timeMs >= (covered.flightEnd ?? covered.end)) {
+        if (!restartAtEnd) return;
+        worldClock.seek(time.value.span.start, {
+          source: covered.flightEnd === undefined ? null : FLIGHT_REPLAY_ID,
+        });
+      }
       // At the clock's rate: the speed chosen, or a host's own.
       worldClock.play({ continuous: true });
     },
@@ -177,17 +228,34 @@ export const useWorldTimeStore = defineStore('gev-world-time', () => {
     /**
      * Scrub to `ms`: playback stops where the hand puts it; at now, live.
      * How near now counts as now goes by `length`, the stretch the track
-     * shows, all of the span unless it is zoomed.
+     * shows. A centered pan uses the exact time under its playhead, even
+     * near the live edge.
      */
-    scrub(ms, length) {
+    scrub(ms, length, { snapLive = true, replayFlight = false } = {}) {
       const span = time.value.span;
       length ??= span ? span.end - span.start : 0;
-      if (nearNow(ms, length)) {
+      const flightEnd = replayFlight ? span?.flightEnd : undefined;
+      if (
+        snapLive &&
+        (flightEnd === undefined || ms > flightEnd) &&
+        nearNow(ms, length)
+      ) {
         worldClock.goLive();
         return;
       }
+      const target =
+        flightEnd === undefined
+          ? ms
+          : Math.max(span.start, Math.min(flightEnd, ms));
+      const spans = replayFlight ? (span?.sourceSpans ?? []) : [];
+      const first = spans.find(({ id }) => id === FLIGHT_REPLAY_ID);
+      const last = spans.findLast(({ id }) => id === FLIGHT_REPLAY_ID);
+      const source =
+        first && last && target >= first.start && target <= last.end
+          ? FLIGHT_REPLAY_ID
+          : null;
       worldClock.pause();
-      worldClock.seek(ms);
+      worldClock.seek(target, { source });
     },
   };
 });

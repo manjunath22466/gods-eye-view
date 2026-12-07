@@ -515,13 +515,10 @@ test('the desktop bottom row: credits on the Power Up baseline, the dock lifted,
     block(dock, '@media (max-width: 1199px)'),
     new RegExp(`#command-dock \\{\\s*bottom: calc\\(2vh \\+ ${lift}\\);`),
   );
-  assert.equal(
-    value(timeline, /\n#world-timeline \{[^}]*bottom: (\d+)px;/),
-    dockFloor,
-  );
+  assert.equal(value(timeline, /--world-timeline-floor: (\d+)px;/), dockFloor);
   assert.match(
     block(timeline, '@media (max-width: 1199px)'),
-    /#world-timeline \{\s*bottom: 2vh;/,
+    /--world-timeline-floor: 2vh;/,
   );
   assert.ok(dockFloor >= POWER_UP.bottom + POWER_UP.height + 8);
 
@@ -598,31 +595,37 @@ test('the desktop bottom row: credits on the Power Up baseline, the dock lifted,
   const locale = read('./styles/locale-picker.css');
   assert.match(locale, /#corner-actions \{[^}]*inset-inline-end: 1\.5rem;/);
 
-  // From 1200px the readout keeps 8px above Power Up and the coordinates
-  // start level with it. The World Timeline sits between the corners, so they
-  // do not move while it shows.
+  // The original bottom clearances still apply without the wide timeline.
   const split = read('./styles/rail-split.css');
   const wide = block(split, '@media (min-width: 1200px)');
   const readoutWide =
     value(wide, /:root \{\s*--tactical-hud-bottom: ([\d.]+)rem;/) * rem;
   assert.equal(readoutWide, POWER_UP.bottom + POWER_UP.height + 8);
-  assert.equal(
-    value(wide, /\.hud-bottom-left \{\s*bottom: calc\(([\d.]+)rem \+ 26px\);/) *
-      rem,
-    readoutWide,
+  // The desktop footer shares the attribution row and the corners clear the ruler.
+  assert.match(
+    timeline,
+    /--world-timeline-clearance: calc\(\s*var\(--world-timeline-footer-floor, var\(--world-timeline-floor\)\) \+\s*var\(--world-timeline-lift\)/,
   );
-  assert.doesNotMatch(
+  assert.match(
+    split,
+    /\.hud-bottom-right \{\s*bottom: var\(--world-timeline-clearance\);/,
+  );
+  assert.match(
     wide,
-    /hud-bottom-(left|right) \{[^}]*world-timeline-lift/,
+    /\.hud-bottom-left \{\s*bottom: max\(\s*calc\(3\.375rem \+ 26px\),\s*var\(--world-timeline-clearance, 0px\)/,
   );
-  // Corners: coordinates ~302px from 36px, readout ~292px to 36px from the
-  // right edge; the bar keeps 12px from each at every width from 1200px.
-  const gutter =
-    value(
-      wide,
-      /#world-timeline \{\s*width: min\(820px, calc\(100vw - ([\d.]+)rem\)\);/,
-    ) * rem;
-  assert.ok(gutter / 2 >= 36 + 302 + 12);
+  assert.match(
+    block(timeline, '@media (min-width: 721px)'),
+    /#world-timeline \{\s*width: min\(1440px, calc\(100vw - 3rem\)\)/,
+  );
+  const desktopTimeline = block(timeline, '@media (min-width: 1200px)');
+  const footerFloor = value(
+    desktopTimeline,
+    /--world-timeline-footer-floor: (\d+)px;/,
+  );
+  // The plain attribution line is 15px tall and sits 1rem up.
+  // The 38px toolbar has 2px of spare space below it in every density.
+  assert.ok(Math.abs(footerFloor + 2 + 38 / 2 - (rem + 15 / 2)) <= 1);
   assert.ok(timelineLift > 0);
   // Toasts keep 12px above the raised dock.
   assert.equal(
@@ -677,7 +680,7 @@ test('the desktop bottom row: credits on the Power Up baseline, the dock lifted,
   );
   assert.match(
     tacticalGrid,
-    /padding-block-end: var\(--tactical-hud-bottom\);/,
+    /padding-block-end: max\(\s*var\(--tactical-hud-bottom\),\s*var\(--world-timeline-clearance, 0px\)\s*\);/,
   );
   const omnibarClearance = value(
     omnibar,
@@ -791,10 +794,7 @@ test('the Omnibar dock sits above the World Timeline, and narrow corners clear t
   const css = read('./styles/omnibar-dock.css');
   // The bar takes the dock's floor; the dock and the field inside it rise by
   // the bar's lift (world-timeline.css), as the plain dock does.
-  assert.match(
-    css,
-    /#world-timeline \{\s*bottom: var\(--omnibar-dock-bottom\);/,
-  );
+  assert.match(css, /--world-timeline-floor: var\(--omnibar-dock-bottom\);/);
   assert.match(
     css,
     /--omnibar-dock-raised: calc\(\s*var\(--omnibar-dock-bottom\) \+ var\(--world-timeline-lift, 0px\)\s*\);/,

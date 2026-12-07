@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as Cesium from 'cesium';
 import { createFlightState } from './state.js';
 import { createTracking } from './tracking.js';
+import { FLIGHT_REPLAY_ID, worldClock } from '../../time/worldClock.js';
 import {
   TRAIL_FLOOR_MAX_REFUSALS,
   TRAIL_FLOOR_RETRY_POLLS,
@@ -154,6 +155,8 @@ function trackedHarness({
       time: Cesium.JulianDate.fromDate(new Date(fix.timeMs)),
       epochMs: fix.timeMs,
       position: Cesium.Cartesian3.fromDegrees(fix.lon, fix.lat, 10_000),
+      estimated: fix.estimated,
+      breakBefore: fix.breakBefore,
     })),
   );
   const tracking = createTracking({
@@ -193,6 +196,34 @@ function leg(startMs, lat, lon, count) {
 function headPositions({ tracking }) {
   return tracking._trailHeadPositions();
 }
+
+test('selected-flight replay seeds from recorded reports and keeps confirmed breaks', async (t) => {
+  const nowMs = Date.now();
+  const { tracking } = trackedHarness({
+    nowMs,
+    liveFixes: [
+      { timeMs: nowMs - 7 * MINUTE, lat: 1, lon: 0, estimated: true },
+      { timeMs: nowMs - 6 * MINUTE, lat: 1, lon: 0.1, estimated: true },
+      { timeMs: nowMs - 5 * MINUTE, lat: 1, lon: 0.2 },
+      { timeMs: nowMs - 4 * MINUTE, lat: 1, lon: 0.3 },
+      { timeMs: nowMs - 3 * MINUTE, lat: 1, lon: 0.4, breakBefore: true },
+      { timeMs: nowMs - 2 * MINUTE, lat: 1, lon: 0.5 },
+    ],
+  });
+  t.after(tracking._destroyTrail);
+  tracking._startTrail('abc123');
+  await settle();
+  const coverage = worldClock.coverage({ includeSources: true });
+  assert.deepEqual(
+    coverage.sourceSpans
+      .filter(({ id }) => id === FLIGHT_REPLAY_ID)
+      .map(({ start, end }) => [start, end]),
+    [
+      [nowMs - 5 * MINUTE, nowMs - 4 * MINUTE],
+      [nowMs - 3 * MINUTE, nowMs - 2 * MINUTE],
+    ],
+  );
+});
 
 test('a pair 40 minutes and 300 km apart stays joined', () => {
   assert.equal(trailPairBreaks(40 * MINUTE, 300_000), false);

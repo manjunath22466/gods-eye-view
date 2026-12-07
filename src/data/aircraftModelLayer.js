@@ -443,6 +443,7 @@ export function createAircraftModels({
    *  because a resample is mid-backoff. */
 
   function _modelDisplayPosition(icao24, pos) {
+    if (icao24 === state._trackedIcao && state.replay?.active()) return pos;
     const meta = state.records.data.get(icao24);
     if (!meta || !meta.onGround) return pos;
     const h = state._groundSnap.heightFor(

@@ -451,6 +451,8 @@ const ROOT_CLASSES = Object.freeze({
   'launcher-shown': '#first-run-launcher',
   'loading-screen-shown': '#loading-screen:not(.hidden)',
   'has-world-timeline': '#world-timeline',
+  'has-world-timeline-collapsed': "#world-timeline[data-density='0']",
+  'has-world-timeline-expanded': "#world-timeline[data-density='2']",
 });
 // has-omnibar and dock-has-voice are selected together in a weightless
 // :where() (omnibar-dock.css). The Tactical layout flag also uses :where()
